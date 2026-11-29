@@ -14,12 +14,23 @@
   --line: #343840;
 }
 
+/* Preserve the page defaults previously supplied by the CSS framework. */
+html {
+  box-sizing: border-box;
+}
+
+*, *::before, *::after {
+  box-sizing: inherit;
+}
+
 body {
   margin: 0;
   background: var(--background);
   color: var(--text);
   font-family: "Albert Sans", Arial, sans-serif;
-  font-weight: 400;
+  font-size: var(--font-size-1);
+  font-weight: var(--font-weight-4);
+  line-height: 1.6;
   letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
 }
@@ -30,6 +41,39 @@ h1, h2, p, form, fieldset, button, .button, ul {
 
 h1, h2 {
   font-weight: 500;
+}
+
+h1 {
+  line-height: 1.2;
+}
+
+a {
+  text-decoration: none;
+}
+
+fieldset {
+  padding: 0;
+  border-width: 0;
+}
+
+label, legend {
+  display: block;
+}
+
+input:not([type="checkbox"], [type="radio"]), select {
+  appearance: none;
+  width: 100%;
+  border: var(--border-size-1) solid var(--line);
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+select {
+  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 8" width="30"><path fill="%23d1d1d1" d="M0,0l6,8l6-8"/></svg>') center right no-repeat;
+}
+
+ul {
+  padding-left: 0;
 }
 
 a, a:hover, a:focus {
@@ -55,12 +99,14 @@ button, input {
   font-weight: 500;
   letter-spacing: 0;
   line-height: 1.3;
+  text-align: center;
   text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.button.button-outline, .button.button-outline:hover, .button.button-outline:focus {
-  color: var(--text);
-  border-color: var(--line);
+.button-outline {
+  background: transparent;
 }
 
 button:disabled {
@@ -71,19 +117,14 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.primary, .primary:disabled, .primary:disabled:hover {
+.primary, .primary:disabled,
+:where(.button, button):not(:disabled, .button-outline, .text-button):hover {
   background: #17282A;
   border-color: var(--accent);
   color: var(--text);
 }
 
-.button:hover, button:not(:disabled):hover {
-  background: #17282A;
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-a:focus-visible, button:focus-visible, input:focus-visible,
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
 .views input:focus-visible + label {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
@@ -108,8 +149,11 @@ a:focus-visible, button:focus-visible, input:focus-visible,
 }
 
 .container {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
   max-width: 430px;
-  padding: 0 32px 40px;
+  padding: 0 var(--size-px-7) 40px;
 }
 
 .intro {
@@ -127,9 +171,6 @@ a:focus-visible, button:focus-visible, input:focus-visible,
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.brand {
   font-size: 26px;
   line-height: 1;
   font-weight: 600;

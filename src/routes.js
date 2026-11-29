@@ -23,7 +23,7 @@ import icon24Named from "../dist/icons/icon_24.png" with { type: "file" };
 import icon48Named from "../dist/icons/icon_48.png" with { type: "file" };
 import icon512Named from "../dist/icons/icon_512.png" with { type: "file" };
 import styles from "../dist/styles/global.css" with { type: "file" };
-import milligramStyles from "../dist/external/milligram.min.css" with { type: "file" };
+import openPropsStyles from "../dist/external/open-props.min.css" with { type: "file" };
 import mockupArtwork from "../dist/icons/mockup.svg" with { type: "file" };
 
 const pages = {
@@ -49,7 +49,7 @@ const assets = {
   icon48Named,
   icon512Named,
   styles,
-  milligramStyles,
+  openPropsStyles,
   mockupArtwork,
 };
 
@@ -94,7 +94,7 @@ export const routes = {
   "/icons/icon_512.png": asset(assets.icon512Named),
   "/external/htmx.min.js": asset(assets.htmx),
   "/styles/global.css": asset(assets.styles),
-  "/external/milligram.min.css": asset(assets.milligramStyles),
+  "/external/open-props.min.css": asset(assets.openPropsStyles),
   "/sw.min.js": asset(assets.serviceWorker),
   "/*": () => new Response("Not found", { status: 404 }),
 };

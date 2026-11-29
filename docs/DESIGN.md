@@ -91,7 +91,7 @@ Bun provides build tooling and the executable application host. The host embeds 
 
 ### Browser and Host Libraries
 
-The browser interface uses vanilla JavaScript, HTML, Milligram CSS, and standard browser and PWA APIs. Bun installs dependencies, runs project tasks, stages browser assets, and compiles the application host.
+The browser interface uses vanilla JavaScript, HTML, Open Props tokens with application-owned CSS, and standard browser and PWA APIs. Bun installs dependencies, runs project tasks, stages browser assets, and compiles the application host.
 
 ### Local Storage Proposal
 
@@ -224,7 +224,7 @@ The build environments are development and production. Each top-level command in
 `NODE_ENV` comes from `.env` files: `.env.local` sets `dev` locally, `.env` sets `prod`, and `runTests()` loads `.env.test` with `test` after excluding the inherited `NODE_ENV`. `bundleApplication()` performs these stages in order:
 
 1. In `clean()`, delete `dist/` if it exists.
-2. In `copyBuildFiles()`, copy the PWA pages, manifest, and static assets from `src/` into `dist/`, then stage HTMX and Milligram from `node_modules/` into `dist/external/`.
+2. In `copyBuildFiles()`, copy the PWA pages, manifest, and static assets from `src/` into `dist/`, then stage HTMX and Open Props from `node_modules/` into `dist/external/`.
 3. In `removeComments()`, remove HTML comments from the copied pages.
 4. In `bundleClientJs()`, inject the Workbox asset manifest into intermediate `dist/sw.js`, bundle and minify it into `dist/sw.min.js`, then remove `dist/sw.js`.
 5. In `bundleServerExecutable()`, compile `src/server.js` and its route-embedded assets into `dist/link-up`.
@@ -271,6 +271,6 @@ All three commands call `runTests()` after bundling. A build or test failure sto
 └── dist/                         generated
     ├── external/                 staged third-party browser assets
     │   ├── htmx.min.js
-    │   └── milligram.min.css
+    │   └── open-props.min.css
     └── link-up                   VPS deployment executable
 ```

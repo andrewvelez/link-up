@@ -4,14 +4,6 @@
  * Description: Defines the login component presentation in the regular DOM.
  */
 
-.login button:disabled:hover {
-  opacity: 1;
-  background: var(--surface);
-  border-color: var(--line);
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
 link-up-login {
   display: contents;
 }
@@ -32,7 +24,6 @@ link-up-login {
   height: 51px;
   margin-bottom: 23px;
   padding: 0 15px;
-  border: 1px solid var(--line);
   border-radius: 3px;
   background: #17181c;
   color: var(--text);
@@ -62,7 +53,7 @@ link-up-login {
   color: var(--muted);
 }
 
-.text-button, .text-button:disabled, .login .text-button:disabled:hover {
+.login .text-button {
   height: auto;
   padding: 0;
   border: 0;
@@ -73,7 +64,7 @@ link-up-login {
   line-height: inherit;
 }
 
-.forgot, .forgot:disabled {
+.login .forgot {
   display: block;
   margin: -9px 0 25px auto;
   color: var(--muted);

@@ -143,7 +143,7 @@ describe("build", () => {
       "profiles.html",
       "manifest.json",
       "styles/global.css",
-      "external/milligram.min.css",
+      "external/open-props.min.css",
       "external/htmx.min.js",
       "sw.min.js",
       "link-up",
@@ -156,6 +156,7 @@ describe("build", () => {
       "utf8",
     );
 
+    expect(serviceWorker).toMatch(/"?url"?:"external\/open-props\.min\.css"/);
     expect(serviceWorker).not.toContain("self.__WB_MANIFEST");
     expect(serviceWorker).not.toContain("storage.googleapis.com");
     expect(serviceWorker).not.toContain("importScripts(");

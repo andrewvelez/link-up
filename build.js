@@ -87,7 +87,7 @@ function copyBuildFiles() {
 
   mkdirSync("./dist/external", { recursive: true });
   cpSync("./node_modules/htmx.org/dist/htmx.min.js", "./dist/external/htmx.min.js");
-  cpSync("./node_modules/milligram/dist/milligram.min.css", "./dist/external/milligram.min.css");
+  cpSync("./node_modules/open-props/open-props.min.css", "./dist/external/open-props.min.css");
 
 }
 
