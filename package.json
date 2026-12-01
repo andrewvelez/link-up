@@ -15,6 +15,7 @@
   },
   "private": true,
   "dependencies": {
+    "cucumber": "^6.0.7",
     "dexie": "^4.4.6",
     "h3-js": "^4.5.0",
     "htmx.org": "4.0.0-beta6",
