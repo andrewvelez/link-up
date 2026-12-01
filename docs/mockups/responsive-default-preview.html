@@ -1,0 +1,212 @@
+<style>
+  #link-up-responsive-preview { width: 100%; }
+  #link-up-responsive-preview [hidden] { display: none !important; }
+  #link-up-responsive-preview .lu-stage {
+    width: 100%; max-width: var(--lu-preview-width, 1100px); margin-inline: auto;
+    container-type: inline-size;
+  }
+  #link-up-responsive-preview .lu-page {
+    --lu-bg: light-dark(#f7f7f5, #111214);
+    --lu-surface: light-dark(#ffffff, #181a1f);
+    --lu-text: light-dark(#17191b, #f4f3f2);
+    --lu-muted: light-dark(#5b6066, #a2a3ab);
+    --lu-line: light-dark(#cbd0d1, #343840);
+    --lu-teal: #008080;
+    --lu-teal-surface: light-dark(#e5f1f0, #17282a);
+    box-sizing: border-box; display: flex; flex-direction: column;
+    min-height: 850px; padding: 0 clamp(20px, 5cqi, 56px);
+    background: var(--lu-bg); color: var(--lu-text);
+    font: 400 16px/1.6 "Albert Sans", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #link-up-responsive-preview .lu-page *,
+  #link-up-responsive-preview .lu-page *::before,
+  #link-up-responsive-preview .lu-page *::after { box-sizing: border-box; }
+  #link-up-responsive-preview .lu-page :where(h1, h2, p) { margin: 0; }
+  #link-up-responsive-preview .lu-header {
+    display: flex; align-items: center; min-height: 98px;
+    border-bottom: 1px solid var(--lu-line);
+  }
+  #link-up-responsive-preview .lu-brand {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 25px; font-weight: 600; letter-spacing: -1px;
+  }
+  #link-up-responsive-preview .lu-brand i,
+  #link-up-responsive-preview .lu-brand svg { color: var(--lu-teal); width: 30px; height: 30px; }
+  #link-up-responsive-preview .lu-main { width: 100%; padding-block: 52px 48px; }
+  #link-up-responsive-preview .lu-hero { text-align: center; }
+  #link-up-responsive-preview .lu-hero h1 {
+    font-size: clamp(36px, 6.1cqi, 64px); line-height: 1.08;
+    font-weight: 500; letter-spacing: -.055em; text-wrap: wrap;
+  }
+  #link-up-responsive-preview .lu-intro {
+    margin-top: 20px; color: var(--lu-muted);
+    font-size: 16px; line-height: 1.75;
+  }
+  #link-up-responsive-preview .lu-actions {
+    width: min(100%, 360px); margin: 34px auto 0;
+  }
+  #link-up-responsive-preview .lu-form { margin: 0; }
+  #link-up-responsive-preview .lu-form h2 {
+    font-size: 18px; font-weight: 500; letter-spacing: -.02em; margin-bottom: 22px;
+  }
+  #link-up-responsive-preview .lu-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+  #link-up-responsive-preview .lu-label {
+    display: flex; justify-content: space-between; align-items: baseline;
+    flex-wrap: wrap; gap: 8px; margin-bottom: 8px; font-size: 13px;
+  }
+  #link-up-responsive-preview .lu-input {
+    display: block; width: 100%; min-width: 0; height: 48px;
+    margin: 0 0 18px; padding: 0 14px; border: 1px solid var(--lu-line);
+    border-radius: 4px; background: var(--lu-surface); color: var(--lu-text);
+    font: inherit; font-size: 16px; opacity: 1;
+  }
+  #link-up-responsive-preview .lu-input::placeholder { color: var(--lu-muted); opacity: 1; }
+  #link-up-responsive-preview .lu-button {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; min-height: 48px; padding: 10px 16px;
+    border: 1px solid var(--lu-teal); border-radius: 3px;
+    background: var(--lu-teal-surface); color: var(--lu-text);
+    font: inherit; font-size: 15px; font-weight: 500; line-height: 1.4;
+    text-decoration: none; white-space: normal; opacity: 1;
+  }
+  #link-up-responsive-preview .lu-button :is(i, svg) { width: 18px; height: 18px; color: var(--lu-teal); flex: none; }
+  #link-up-responsive-preview .lu-link {
+    min-height: 44px; padding: 0; border: 0; background: transparent;
+    color: var(--lu-text); font: inherit; font-size: inherit; opacity: 1;
+  }
+  #link-up-responsive-preview .lu-forgot { min-height: auto; color: var(--lu-muted); font-size: 12px; }
+  #link-up-responsive-preview .lu-join { margin-top: 8px; text-align: center; color: var(--lu-muted); font-size: 13px; }
+  #link-up-responsive-preview .lu-status { color: var(--lu-muted); text-align: center; font-size: 12px; }
+  #link-up-responsive-preview .lu-browse { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--lu-line); }
+  #link-up-responsive-preview .lu-browse .lu-button {
+    justify-content: flex-start; border-color: var(--lu-line); background: transparent;
+  }
+  #link-up-responsive-preview .lu-browse .lu-button > :is(i, svg):last-child { margin-left: auto; }
+  #link-up-responsive-preview .lu-browse p { margin-top: 9px; color: var(--lu-muted); text-align: center; font-size: 12px; }
+  #link-up-responsive-preview .lu-feedback { margin-top: 8px; color: var(--lu-muted); font-size: 12px; }
+  #link-up-responsive-preview .lu-feedback:empty { display: none; }
+  #link-up-responsive-preview .lu-footer {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    margin-top: auto; padding-block: 20px; border-top: 1px solid var(--lu-line);
+    color: var(--lu-muted); font-size: 12px;
+  }
+  #link-up-responsive-preview .lu-footer span:last-child { color: var(--lu-teal); }
+  #link-up-responsive-preview .lu-editorial .lu-hero { text-align: left; }
+  #link-up-responsive-preview .lu-editorial .lu-actions {
+    width: 100%; display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+    gap: clamp(32px, 7cqi, 88px); margin-top: 46px;
+  }
+  #link-up-responsive-preview .lu-editorial .lu-browse {
+    margin: 0; border-top: 0; border-left: 1px solid var(--lu-line);
+    padding: 0 0 0 clamp(24px, 4cqi, 48px); align-self: center;
+  }
+  #link-up-responsive-preview .lu-browse h2 { font-size: 23px; line-height: 1.2; font-weight: 500; letter-spacing: -.04em; }
+  #link-up-responsive-preview .lu-editorial .lu-browse p { text-align: left; margin: 14px 0 24px; font-size: 14px; }
+  @container (max-width: 620px) {
+    #link-up-responsive-preview .lu-page { min-height: 900px; }
+    #link-up-responsive-preview .lu-header { min-height: 82px; }
+    #link-up-responsive-preview .lu-main { padding-top: 42px; }
+    #link-up-responsive-preview .lu-hero { text-align: left; }
+    #link-up-responsive-preview .lu-hero h1 { max-width: 14ch; font-size: clamp(36px, 8.8cqi, 50px); }
+    #link-up-responsive-preview .lu-intro { margin-top: 18px; }
+    #link-up-responsive-preview .lu-actions { margin-top: 30px; }
+    #link-up-responsive-preview .lu-editorial .lu-actions { display: block; margin-top: 30px; }
+    #link-up-responsive-preview .lu-editorial .lu-browse { border-left: 0; border-top: 1px solid var(--lu-line); margin-top: 28px; padding: 24px 0 0; }
+    #link-up-responsive-preview .lu-editorial .lu-browse h2 { font-size: 20px; }
+    #link-up-responsive-preview .lu-editorial .lu-browse p { margin: 12px 0 18px; }
+  }
+</style>
+<div id="link-up-responsive-preview">
+  <div class="viz-carousel" aria-label="Link-up layouts for pages with limited content">
+    <section data-variant="Open canvas" aria-label="Open canvas layout">
+      <div class="lu-stage">
+        <div class="lu-page">
+          <header class="lu-header"><div class="lu-brand"><i data-lucide="link" aria-hidden="true"></i><span>link-up</span></div></header>
+          <main class="lu-main">
+            <div class="lu-hero">
+              <h1>Closer. On your terms.</h1>
+              <p class="lu-intro">A space for gay men to meet and connect. Free to talk. Free to be you.</p>
+            </div>
+            <div class="lu-actions">
+              <form class="lu-form" aria-describedby="lu-open-status">
+                <fieldset class="lu-fields" disabled>
+                  <label class="lu-label" for="lu-open-email">Email</label>
+                  <input class="lu-input" id="lu-open-email" type="email" autocomplete="username" placeholder="you@example.com">
+                  <div class="lu-label"><label for="lu-open-password">Password</label><button class="lu-link lu-forgot" type="button">Forgot password?</button></div>
+                  <input class="lu-input" id="lu-open-password" type="password" autocomplete="current-password" placeholder="Your password">
+                  <button class="lu-button" type="submit">Sign in <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                  <p class="lu-join">New here? <button class="lu-link" type="button">Create an account</button></p>
+                </fieldset>
+                <p class="lu-status" id="lu-open-status">Sign-in and account creation are coming soon.</p>
+              </form>
+              <aside class="lu-browse" aria-label="Browse without an account">
+                <button class="lu-button cursor-interaction" data-browse type="button"><i data-lucide="compass" aria-hidden="true"></i>Explore profiles<i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                <p>Look around. No account needed.</p>
+                <p class="lu-feedback" aria-live="polite"></p>
+              </aside>
+            </div>
+          </main>
+          <footer class="lu-footer"><span>18+ only</span><span>link-up</span></footer>
+        </div>
+      </div>
+    </section>
+    <section data-variant="Editorial" aria-label="Editorial layout" hidden>
+      <div class="lu-stage">
+        <div class="lu-page lu-editorial">
+          <header class="lu-header"><div class="lu-brand"><i data-lucide="link" aria-hidden="true"></i><span>link-up</span></div></header>
+          <main class="lu-main">
+            <div class="lu-hero">
+              <h1>Closer. On your terms.</h1>
+              <p class="lu-intro">A space for gay men to meet and connect. Free to talk. Free to be you.</p>
+            </div>
+            <div class="lu-actions">
+              <form class="lu-form" aria-describedby="lu-editorial-status">
+                <h2>Welcome back</h2>
+                <fieldset class="lu-fields" disabled>
+                  <label class="lu-label" for="lu-editorial-email">Email</label>
+                  <input class="lu-input" id="lu-editorial-email" type="email" autocomplete="username" placeholder="you@example.com">
+                  <div class="lu-label"><label for="lu-editorial-password">Password</label><button class="lu-link lu-forgot" type="button">Forgot password?</button></div>
+                  <input class="lu-input" id="lu-editorial-password" type="password" autocomplete="current-password" placeholder="Your password">
+                  <button class="lu-button" type="submit">Sign in <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                  <p class="lu-join">New here? <button class="lu-link" type="button">Create an account</button></p>
+                </fieldset>
+                <p class="lu-status" id="lu-editorial-status">Sign-in and account creation are coming soon.</p>
+              </form>
+              <aside class="lu-browse" aria-label="Browse without an account">
+                <h2>Start with a look around.</h2>
+                <p>No account needed.</p>
+                <button class="lu-button cursor-interaction" data-browse type="button"><i data-lucide="compass" aria-hidden="true"></i>Explore profiles<i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+                <p class="lu-feedback" aria-live="polite"></p>
+              </aside>
+            </div>
+          </main>
+          <footer class="lu-footer"><span>18+ only</span><span>link-up</span></footer>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('link-up-responsive-preview');
+  const settings = { viewport: 'Full width', appearance: 'Dark' };
+  const widths = { 'Full width': '1100px', Tablet: '768px', Mobile: '390px', 'Small mobile': '320px' };
+  const schemes = { Dark: 'dark', Light: 'light', System: 'light dark' };
+  function render() {
+    root.style.setProperty('--lu-preview-width', widths[settings.viewport]);
+    root.style.colorScheme = schemes[settings.appearance];
+  }
+  render();
+  root.querySelectorAll('[data-browse]').forEach(button => {
+    button.addEventListener('click', () => {
+      button.closest('.lu-browse').querySelector('.lu-feedback').textContent = 'This action opens the profiles page in the app.';
+    });
+  });
+  if (globalThis.Tweak) {
+    const tweak = new Tweak({ container: root, onChange: render });
+    tweak.addSelect(settings, 'viewport', { label: 'Preview width', options: Object.keys(widths) });
+    tweak.addSelect(settings, 'appearance', { label: 'Appearance', options: Object.keys(schemes) });
+  }
+})();
+</script>

@@ -8,7 +8,7 @@
   color-scheme: dark;
   --background: #111214;
   --surface: #181a1f;
-  --accent: #3AB9C5;
+  --primary: #008080;
   --text: #f4f3f2;
   --muted: #a2a3ab;
   --line: #343840;
@@ -120,13 +120,13 @@ button:disabled {
 .primary, .primary:disabled,
 :where(.button, button):not(:disabled, .button-outline, .text-button):hover {
   background: #17282A;
-  border-color: var(--accent);
+  border-color: var(--primary);
   color: var(--text);
 }
 
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
 .views input:focus-visible + label {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 4px;
 }
 
@@ -145,7 +145,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .brand-mark {
   width: 37px;
   height: 37px;
-  color: var(--accent);
+  color: var(--primary);
 }
 
 .container {
@@ -185,7 +185,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 
 .primary .icon, .explore .icon:last-child {
-  color: var(--accent);
+  color: var(--primary);
 }
 
 .placeholder-note {
@@ -315,8 +315,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 .views input:checked + label {
   background: #17282A;
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .map-art {
@@ -347,10 +347,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--primary);
   border-radius: 50%;
   background: #17282A;
-  color: var(--accent);
+  color: var(--primary);
   font-size: 13px;
   font-weight: 600;
 }
@@ -534,7 +534,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--accent);
+  color: var(--primary);
   font-size: 12px;
   white-space: nowrap;
 }
