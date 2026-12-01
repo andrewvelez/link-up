@@ -6,17 +6,22 @@
   "author": "Andrew Velez <andrewvelez@outlook.com>",
   "type": "module",
   "scripts": {
-    "build": "bun build.js buildDev",
-    "start": "bun build.js startDev",
-    "deploy": "bun build.js deployProd"
+    "unit": "NODE_ENV=test bun test --env-file=.env.test",
+    "bdd": "cucumber-js",
+    "spec": "openspec validate --all --strict --no-interactive",
+    "build": "bun build.js build",
+    "acceptance": "bun build.js acceptance",
+    "clean": "bun build.js clean"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.3",
-    "cucumber": "^6.0.7"
+    "@types/bun": "^1.4.5",
+    "@cucumber/cucumber": "13.3.0",
+    "@fission-ai/openspec": "2.2.0",
+    "@playwright/test": "1.65.2"
   },
   "private": true,
   "dependencies": {
-    "dexie": "^4.4.6",
+    "dexie": "^4.4.7",
     "h3-js": "^4.5.0",
     "htmx.org": "4.0.0-beta6",
     "open-props": "^1.7.23",

@@ -34,7 +34,9 @@ retired. **MVP scope remains undecided**; this beta is not an MVP. The broader
 Version 1 feature and release scope below finishes at E13-S4.
 
 README describes the implemented baseline, this document owns the architecture,
-and the roadmap owns story acceptance and dependencies. The locality and network
+and the roadmap owns story acceptance and dependencies. The
+[SHELL-001 OpenSpec requirement](../openspec/specs/default-page/spec.md) covers
+only the existing default-page smoke test. The locality and network
 documents elaborate proposed feature designs. The regional search recap records
 earlier reasoning; its examples are not additional requirements. Files under
 `docs/archived/` are historical references rather than current implementation
@@ -215,23 +217,14 @@ Changed builds use the browser's service-worker update lifecycle. See [Service-w
 
 ## Build Steps
 
-The build environments are development and production. Each top-level command independently calls shared internal functions; top-level commands do not call one another.
-
-- `bun run build` calls `buildDev()`: bundle for development, then run tests.
-- `bun run start` calls `startDev()`: bundle for development, run tests, then start the local server from source.
-- `bun run deploy` calls `deployProd()`: bundle for production, then run tests. Deployment is currently a TODO.
-
-`NODE_ENV` comes from `.env` files: `.env.local` sets `dev` locally, `.env` sets `prod`, and `runTests()` loads `.env.test` with `test` after excluding the inherited `NODE_ENV`. `bundleApplication()` performs these stages in order:
-
-1. In `clean()`, delete `dist/` if it exists.
-2. In `copyBuildFiles()`, copy the PWA pages, manifest, and static assets from `src/` into `dist/`, then stage HTMX and Open Props from `node_modules/` into `dist/external/`.
-3. In `removeComments()`, remove HTML comments from the copied pages.
-4. In `bundleClientJs()`, inject the Workbox asset manifest into intermediate `dist/sw.js`, bundle and minify it into `dist/sw.min.js`, then remove `dist/sw.js`.
-5. In `bundleServerExecutable()`, compile `src/server.js` and its route-embedded assets into `dist/link-up`.
-
-All three commands call `runTests()` after bundling. A build or test failure stops the workflow; `startDev()` calls `startServer()` only after tests pass. Deploy the production `dist/link-up` only when `bun run deploy` succeeds (exit code 0). Automatic deployment is not implemented.
-
-`bun test --env-file=.env.test` runs the test suite in the test environment without bundling first.
+| Command | Description |
+| --- | --- |
+| `bun run unit` | Run the Bun test suite. |
+| `bun run bdd` | Run Cucumber behavior tests. |
+| `bun run spec` | Validate OpenSpec specifications. |
+| `bun run build` | Clean and build the application. |
+| `bun run acceptance` | Build and run Playwright browser tests. |
+| `bun run clean` | Remove `dist/`. |
 
 ## File Structure
 
@@ -239,6 +232,11 @@ All three commands call `runTests()` after bundling. A build or test failure sto
 .
 ├── build.js
 ├── bun.lock
+├── cucumber.mjs
+├── playwright.config.js
+├── openspec/
+│   ├── config.yaml
+│   └── specs/default-page/spec.md
 ├── jsconfig.json
 ├── package.json
 ├── docs/
@@ -265,6 +263,8 @@ All three commands call `runTests()` after bundling. A build or test failure sto
 │   ├── server.js
 │   └── sw.js
 ├── test/
+│   ├── acceptance/
+│   │   └── default-page.acceptance.js
 │   ├── app.test.js
 │   ├── build.test.js
 │   └── sw.test.js

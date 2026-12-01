@@ -46,3 +46,6 @@ docs/competitor-analysis
 *.res.js
 lib/
 .rescript/
+
+# Browser acceptance output
+test-results/

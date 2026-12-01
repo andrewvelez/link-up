@@ -2,7 +2,7 @@
 /**
  * @author Andrew Velez
  * @license MIT
- * @description Builds and serves Link-up's browser PWA assets with Bun.
+ * @description Builds Link-up and runs browser acceptance tests with Bun.
  */
 
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -72,7 +72,6 @@ async function bundleServerExecutable() {
  * @description Copies directories for the build.
  */
 function copyBuildFiles() {
-  rmSync("./dist", { recursive: true, force: true });
   mkdirSync("./dist/js", { recursive: true });
   mkdirSync("./dist/styles", { recursive: true });
   cpSync("./src/home/default.html", "./dist/default.html");
@@ -116,71 +115,30 @@ function clean() {
   rmSync("./dist", { recursive: true, force: true });
 }
 
-/**
- * @type {Function}
- * @description Creates a clean application bundle.
- * @returns {Promise} Resolves after all build steps succeed.
- * @throws {Error} If any build step fails.
- */
-async function bundleApplication() {
+async function build() {
   clean();
   copyBuildFiles();
   removeComments();
   await bundleClientJs();
   await bundleServerExecutable();
-};
+}
 
-/**
- * @description Runs the test suite and stops the workflow if tests fail.
- * @returns {void}
- * @throws {Error} If the test process cannot be started.
- */
-function runTests() {
-  const testRunner = Bun.spawnSync([process.execPath, "test", "--env-file=.env.test"], {
-    env: { ...process.env, NODE_ENV: undefined },
+async function acceptance() {
+  await build();
+
+  const result = Bun.spawnSync([
+    "node",
+    "./node_modules/@playwright/test/cli.js",
+    "test",
+    ...process.argv.slice(3),
+  ], {
+    env: { ...process.env, NODE_ENV: "test" },
     stdout: "inherit",
     stderr: "inherit",
   });
-  if (testRunner.exitCode !== 0) {
-    process.exit(testRunner.exitCode);
-  }
-}
 
-/**
- * @description Starts the development server from source.
- * @returns {Promise} Resolves after the server module loads.
- */
-async function startServer() {
-  await import("./src/server.js");
-}
-
-/**
- * @description Bundles and tests the application for development.
- * @returns {Promise} Resolves after bundling and tests succeed.
- */
-async function buildDev() {
-  await bundleApplication();
-  runTests();
-}
-
-/**
- * @description Bundles, tests, and starts the application for development.
- * @returns {Promise} Resolves after the development server starts.
- */
-async function startDev() {
-  await bundleApplication();
-  runTests();
-  await startServer();
-}
-
-/**
- * @description Bundles and tests the application for production; deployment is TODO.
- * @returns {Promise} Resolves after bundling and tests succeed.
- */
-async function deployProd() {
-  await bundleApplication();
-  runTests();
-  // TODO: Deploy the tested production build.
+  if (result.error) throw result.error;
+  if (result.exitCode !== 0) process.exit(result.exitCode || 1);
 }
 
 /**
@@ -189,7 +147,7 @@ async function deployProd() {
 async function main() {
   process.chdir(import.meta.dir);
 
-  const buildCommands = [buildDev, startDev, deployProd];
+  const buildCommands = [build, acceptance, clean];
   const argvCommand = process.argv[2];
   const cmdFunc = buildCommands.find(cmdFunc => cmdFunc.name === argvCommand);
 

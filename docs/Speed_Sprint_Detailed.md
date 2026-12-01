@@ -61,8 +61,9 @@ E13-S5 verifies the complete edit/save/reload/unlock and query/results flow with
 reproducible synthetic summaries. Matching and nonmatching queries, summary
 updates/deletions, private-record exclusion, and empty/error states must behave
 as specified. Verify the PWA entry and sustained-offline overlay in the browser
-and installed PWA where supported. Run `bun run build`, which bundles and then
-runs tests, and record the results. Failed acceptance criteria remain incomplete.
+and installed PWA where supported. Run `bun run spec`, `bun run unit`,
+`bun run bdd`, and `bun run acceptance`, and record the results.
+Failed acceptance criteria remain incomplete.
 
 No photos, location permission, H3 processing, locality reference dataset,
 regional builder or snapshots, peer exchange, live discovery, messaging,

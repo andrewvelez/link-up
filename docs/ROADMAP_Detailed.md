@@ -37,9 +37,9 @@ network and falls back to cached `/`; Profiles uses the precache. The manifest
 starts at `/`. Cached interface assets do not implement the planned blocking
 offline overlay or permission to use features offline.
 
-`bun run build`, `bun run start`, and `bun run deploy` bundle and then test;
-`bun test` tests without bundling. Production bundling produces `dist/link-up`,
-but automatic deployment is TODO. The host listens on `127.0.0.1` with an
+Build and verification commands are listed in
+[DESIGN.md](DESIGN.md#build-steps).
+Automatic deployment is TODO. The host listens on `127.0.0.1` with an
 assigned port, so access from a second device needs an explicit hosting setup.
 
 Authentication, profile editing, application persistence, encryption, geographic
@@ -941,8 +941,9 @@ As a user, I want the finished release to work on supported browsers and install
 As a maintainer, I want a release whose capacity, costs, and recovery are understood.
 
 - **Accept:** Confirm operating readiness against measured capacity and the $0
-  launch plan. Resolve cost gaps, run `bun run deploy`, and retain `dist/link-up`
-  only when production bundling and tests succeed. Deployment remains a separate
+  launch plan. Resolve cost gaps, run `bun run spec`, `bun run unit`,
+  `bun run bdd`, and `bun run acceptance`, and retain `dist/link-up` only when
+  production bundling and tests succeed. Deployment remains a separate
   action. This finishes the specified Version 1 scope, not an independently
   agreed smaller MVP.
 - **Requires:** E13-S3.
@@ -959,8 +960,9 @@ and displayed inside the PWA.
   name/bio queries, matching and nonmatching results, updates/deletions, and
   clear empty/error states on the PWA search page. Confirm that private records
   are not implicitly searchable and that sustained network loss blocks
-  interaction without removing the current page. Run `bun run build` and record
-  browser/PWA verification and any failures. No photo, geolocation, peer,
+  interaction without removing the current page. Run `bun run spec`,
+  `bun run unit`, `bun run bdd`, and `bun run acceptance`; record browser/PWA
+  verification and any failures. No photo, geolocation, peer,
   regional snapshot, messaging, or second-device flow is required. This is the
   **beta demo completion gate**, not an MVP or release gate.
 - **Requires:** E9-S4, E12-S1.

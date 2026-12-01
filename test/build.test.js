@@ -1,7 +1,7 @@
 /**
  * @author Andrew Velez 2026
  * @license SPDX-License-Identifier: MIT
- * @desc Tests the Bun build command and development server entry point.
+ * @desc Tests application bundling, cleanup, and acceptance orchestration.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -41,9 +41,8 @@ function createFixture() {
   writeFileSync(join(fixtureDirectory, "regression.test.js"), `
 import { expect, test } from "bun:test";
 
-test("tests run after bundling in the test environment", () => {
-  expect(Bun.file("./dist/link-up").size).toBeGreaterThan(0);
-  expect(process.env.NODE_ENV).toBe("test");
+test("build does not run this failing test", () => {
+  throw new Error("Build must not invoke unit tests implicitly.");
 });
 `);
 
@@ -98,7 +97,7 @@ describe("build", () => {
     const result = await runBuildScript(createFixture(), "unknown");
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("Usage: bun build.js <buildDev|startDev|deployProd>");
+    expect(result.stderr).toContain("Usage: bun build.js <build|acceptance|clean>");
   });
 
   test("rejects importing the build script as a module", async () => {
@@ -124,7 +123,7 @@ describe("build", () => {
     expect(stderr).toContain("build.js must be run directly, not imported.");
   });
 
-  test.each(["buildDev", "deployProd"])("%s builds and tests the complete application", async (command) => {
+  test("build creates the complete application without invoking unit tests", async () => {
     const fixtureDirectory = createFixture();
     const outputDirectory = join(fixtureDirectory, "dist");
     const staleOutputPath = join(outputDirectory, "stale.txt");
@@ -132,7 +131,7 @@ describe("build", () => {
     mkdirSync(outputDirectory);
     writeFileSync(staleOutputPath, "stale output");
 
-    const result = await runBuildScript(fixtureDirectory, command);
+    const result = await runBuildScript(fixtureDirectory, "build");
 
     expect(result.exitCode).toBe(0);
     expect(existsSync(staleOutputPath)).toBe(false);
@@ -203,7 +202,7 @@ comment -->${expected.replace("<p>", "<!-- Inside body --><p>")}`;
     }
     writeFileSync(join(sourceDirectory, "components", "keep.txt"), html);
 
-    const result = await runBuildScript(fixtureDirectory, "buildDev");
+    const result = await runBuildScript(fixtureDirectory, "build");
 
     expect(result.exitCode).toBe(0);
     for (const [source, output] of pages) {
@@ -226,7 +225,7 @@ comment -->${expected.replace("<p>", "<!-- Inside body --><p>")}`;
     for (const content of ["<p>Initial content</p>", "<p>Changed content</p>"]) {
       writeFileSync(profilesPath, content);
 
-      const result = await runBuildScript(fixtureDirectory, "buildDev");
+      const result = await runBuildScript(fixtureDirectory, "build");
 
       expect(result.exitCode).toBe(0);
       const revision = createHash("md5").update(content).digest("hex");
@@ -242,7 +241,7 @@ comment -->${expected.replace("<p>", "<!-- Inside body --><p>")}`;
 
     writeFileSync(serviceWorkerPath, "export {};\n");
 
-    const result = await runBuildScript(fixtureDirectory, "buildDev");
+    const result = await runBuildScript(fixtureDirectory, "build");
 
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("Unable to find a place to inject the manifest.");
@@ -256,7 +255,7 @@ comment -->${expected.replace("<p>", "<!-- Inside body --><p>")}`;
 
     writeFileSync(serviceWorkerPath, "self.__WB_MANIFEST;\nexport const =;\n");
 
-    const result = await runBuildScript(fixtureDirectory, "buildDev");
+    const result = await runBuildScript(fixtureDirectory, "build");
 
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain('Expected identifier but found "="');
@@ -271,7 +270,7 @@ comment -->${expected.replace("<p>", "<!-- Inside body --><p>")}`;
 
     writeFileSync(serverPath, "export const =;\n");
 
-    const result = await runBuildScript(fixtureDirectory, "buildDev");
+    const result = await runBuildScript(fixtureDirectory, "build");
 
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain('Expected identifier but found "="');
@@ -281,58 +280,121 @@ comment -->${expected.replace("<p>", "<!-- Inside body --><p>")}`;
     expect(existsSync(join(fixtureDirectory, "dist", "link-up"))).toBe(false);
   });
 
-  test.each(["buildDev", "startDev", "deployProd"])("%s stops when tests fail", async (command) => {
+  test("clean removes build output and is safe to repeat", async () => {
     const fixtureDirectory = createFixture();
-    const regressionTestPath = join(fixtureDirectory, "regression.test.js");
+    const outputDirectory = join(fixtureDirectory, "dist");
+    mkdirSync(outputDirectory);
+    writeFileSync(join(outputDirectory, "stale.txt"), "stale output");
 
-    writeFileSync(
-      regressionTestPath,
-      `import { expect, test } from "bun:test";
-
-test("fixture failure", () => {
-  expect(true).toBe(false);
-});
-`,
-    );
-
-    const result = await runBuildScript(fixtureDirectory, command);
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stdout + result.stderr).toContain("fixture failure");
-    expect(result.stdout + result.stderr).not.toContain("Link-up running at");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await runBuildScript(fixtureDirectory, "clean");
+      expect(result.exitCode).toBe(0);
+      expect(existsSync(outputDirectory)).toBe(false);
+      expect(existsSync(join(fixtureDirectory, "src", "server.js"))).toBe(true);
+    }
   });
 
-  test("startDev tests and serves from another working directory", async () => {
+  test("the unit script propagates a failing test", async () => {
+    const fixtureDirectory = createFixture();
+    const result = Bun.spawnSync([process.execPath, "run", "unit"], {
+      cwd: fixtureDirectory,
+      env: { ...process.env, NODE_ENV: undefined },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(new TextDecoder().decode(result.stderr)).toContain(
+      "Build must not invoke unit tests implicitly.",
+    );
+  });
+
+  test("the unit script sets the test environment even when NODE_ENV is inherited", () => {
+    const fixtureDirectory = createFixture();
+    writeFileSync(join(fixtureDirectory, "regression.test.js"), `
+import { expect, test } from "bun:test";
+
+test("unit environment", () => {
+  expect(process.env.NODE_ENV).toBe("test");
+});
+`);
+    const result = Bun.spawnSync([process.execPath, "run", "unit"], {
+      cwd: fixtureDirectory,
+      env: { ...process.env, NODE_ENV: "prod" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(new TextDecoder().decode(result.stderr)).toContain("unit environment");
+  });
+
+  test("acceptance builds first and propagates a failing Playwright test", async () => {
+    const fixtureDirectory = createFixture();
+    mkdirSync(join(fixtureDirectory, "acceptance"));
+    writeFileSync(join(fixtureDirectory, "playwright.config.js"), `
+export default { testDir: "./acceptance", testMatch: "**/*.acceptance.js" };
+`);
+    writeFileSync(join(fixtureDirectory, "acceptance", "failure.acceptance.js"), `
+import { test, expect } from "@playwright/test";
+import { existsSync } from "node:fs";
+
+test("acceptance failure fixture", () => {
+  expect(existsSync("dist/link-up")).toBe(true);
+  throw new Error("Deliberate browser-runner failure.");
+});
+`);
+
+    const result = await runBuildScript(fixtureDirectory, "acceptance");
+
+    expect(result.exitCode).toBe(1);
+    expect(existsSync(join(fixtureDirectory, "dist", "link-up"))).toBe(true);
+    expect(result.stdout + result.stderr).toContain("Deliberate browser-runner failure.");
+    expect(result.stdout + result.stderr).not.toContain(
+      "Build must not invoke unit tests implicitly.",
+    );
+  }, 15_000);
+
+  test("acceptance stops before Playwright if bundling fails", async () => {
+    const fixtureDirectory = createFixture();
+    writeFileSync(join(fixtureDirectory, "src", "sw.js"), "export {};\n");
+    writeFileSync(join(fixtureDirectory, "playwright.config.js"),
+      'throw new Error("Playwright must not start after a build failure.");\n');
+
+    const result = await runBuildScript(fixtureDirectory, "acceptance");
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("Unable to find a place to inject the manifest.");
+    expect(result.stdout + result.stderr).not.toContain(
+      "Playwright must not start after a build failure.",
+    );
+  });
+
+  test("build works from another working directory", async () => {
     const fixtureDirectory = createFixture();
     const child = Bun.spawn([
       process.execPath,
       join(fixtureDirectory, "build.js"),
-      "startDev",
+      "build",
     ], {
       cwd: tmpdir(),
       stdout: "pipe",
       stderr: "pipe",
     });
-    const stderr = new Response(child.stderr).text();
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
 
-    try {
-      const serverUrl = await readServerUrl(child.stdout, stderr);
-      const response = await fetch(serverUrl);
-
-      expect(response.status).toBe(200);
-      expect(await response.text()).toBe(
-        readFileSync(join(fixtureDirectory, "dist", "default.html"), "utf8"),
-      );
-    } finally {
-      child.kill();
-      await child.exited;
-      await stderr;
-    }
+    expect(exitCode).toBe(0);
+    expect(stdout + stderr).not.toContain("Build must not invoke unit tests implicitly.");
+    expect(existsSync(join(fixtureDirectory, "dist", "link-up"))).toBe(true);
   }, 15_000);
 
   test("the executable serves normal HTTP paths and rejects unsupported methods", async () => {
     const fixtureDirectory = createFixture();
-    const buildResult = await runBuildScript(fixtureDirectory, "buildDev");
+    const buildResult = await runBuildScript(fixtureDirectory, "build");
     expect(buildResult.exitCode).toBe(0);
 
     const child = Bun.spawn([join(fixtureDirectory, "dist", "link-up")], {

@@ -7,32 +7,26 @@ stages browser assets, and compiles the VPS-deployable application host.
 
 ## Prerequisites
 
-- Bun.js
+- Bun 1.4.5 or newer.
+- Node.js 24 LTS for the development-tool CLIs.
 
 ## Install dependencies
 
 ```bash
-bun install
+bun install --frozen-lockfile
+bunx --no-install playwright install chromium
 ```
 
-## Bun.js build scripts
+## Project commands
 
-| Command | Purpose |
+| Command | Description |
 | --- | --- |
-| `bun run build` | Bundle the application for development, then run tests. |
-| `bun run start` | Bundle for development, run tests, then start the local host from source. |
-| `bun run deploy` | Bundle for production and run tests. Deployment is currently a TODO. |
-
-For local development, run `bun run start` and open the URL printed at startup.
-The host listens on `127.0.0.1` with an operating-system-assigned port. Public
-hosting and TLS configuration are outside the current implementation.
-
-### Before production deployment
-
-Run `bun run deploy` and deploy the resulting `dist/link-up` only if the
-command succeeds (exit code 0). Automatic deployment is currently a TODO.
-All three commands test after bundling and stop if bundling or tests fail.
-Bare `bun test` runs the test suite without bundling first.
+| `bun run unit` | Run the Bun test suite. |
+| `bun run bdd` | Run Cucumber behavior tests. |
+| `bun run spec` | Validate OpenSpec specifications. |
+| `bun run build` | Clean and build the application. |
+| `bun run acceptance` | Build and run Playwright browser tests. |
+| `bun run clean` | Remove `dist/`. |
 
 ## Current implementation status
 
