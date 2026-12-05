@@ -10,10 +10,10 @@ local store for profile text and working search results. This is a **beta demo**
 not an MVP. The former two-device prototype is removed from this sprint and the
 roadmap; there is no second-device completion gate.
 
-This sprint selects whole stories from [ROADMAP_Detailed.md](ROADMAP_Detailed.md),
+This sprint selects whole stories from [ROADMAP.md](ROADMAP.md),
 which owns their scope, acceptance criteria, and prerequisites. See its
-[current baseline](ROADMAP_Detailed.md#current-baseline) and
-[delivery milestones](ROADMAP_Detailed.md#delivery-milestones-and-beta-first-order).
+[current baseline](ROADMAP.md#current-baseline) and
+[delivery milestones](ROADMAP.md#delivery-milestones-and-beta-first-order).
 The existing PWA shell and sample Map/Grid views do not yet provide persistence
 or search, and no selected story is marked complete by this planning update.
 
@@ -47,13 +47,13 @@ execute before geographic and distributed-search stories.
 
 | Order | Roadmap story | Demonstrable outcome |
 | --- | --- | --- |
-| 1 | [E1-S1 — Create profile and locality data structures and their local store](ROADMAP_Detailed.md#e1-s1--create-profile-and-locality-data-structures-and-their-local-store) | Defined persistent text records and store API; locality remains optional. |
-| 2 | [E1-S2 — Encrypt and reopen authoritative owner records](ROADMAP_Detailed.md#e1-s2--encrypt-and-reopen-authoritative-owner-records) | Local owner data survives reload and unlock without plaintext fallback. |
-| 3 | [E2-S1 — Save a minimal text profile locally](ROADMAP_Detailed.md#e2-s1--save-a-minimal-text-profile-locally) | Display name and bio can be edited and restored. |
-| 4 | [E5-S6 — Search locally stored profile text](ROADMAP_Detailed.md#e5-s6--search-locally-stored-profile-text) | Queries return matching persisted synthetic summaries. |
-| 5 | [E9-S4 — Provide the text-only profile-search page](ROADMAP_Detailed.md#e9-s4--provide-the-text-only-profile-search-page) | The PWA renders query results and loading/empty/error states. |
-| 6 | [E12-S1 — Preserve the page and enforce sustained-offline behavior](ROADMAP_Detailed.md#e12-s1--preserve-the-page-and-enforce-sustained-offline-behavior) | Connectivity behavior follows DESIGN. |
-| **7** | [**E13-S5 — Verify the text-search beta demo**](ROADMAP_Detailed.md#e13-s5--verify-the-text-search-beta-demo) | **Beta demo finished when all seven stories pass.** |
+| 1 | [E1-S1 — Create profile and locality data structures and their local store](ROADMAP.md#e1-s1--create-profile-and-locality-data-structures-and-their-local-store) | Defined persistent text records and store API; locality remains optional. |
+| 2 | [E1-S2 — Encrypt and reopen authoritative owner records](ROADMAP.md#e1-s2--encrypt-and-reopen-authoritative-owner-records) | Local owner data survives reload and unlock without plaintext fallback. |
+| 3 | [E2-S1 — Save a minimal text profile locally](ROADMAP.md#e2-s1--save-a-minimal-text-profile-locally) | Display name and bio can be edited and restored. |
+| 4 | [E5-S6 — Search locally stored profile text](ROADMAP.md#e5-s6--search-locally-stored-profile-text) | Queries return matching persisted synthetic summaries. |
+| 5 | [E9-S4 — Provide the text-only profile-search page](ROADMAP.md#e9-s4--provide-the-text-only-profile-search-page) | The PWA renders query results and loading/empty/error states. |
+| 6 | [E12-S1 — Preserve the page and enforce sustained-offline behavior](ROADMAP.md#e12-s1--preserve-the-page-and-enforce-sustained-offline-behavior) | Connectivity behavior follows DESIGN. |
+| **7** | [**E13-S5 — Verify the text-search beta demo**](ROADMAP.md#e13-s5--verify-the-text-search-beta-demo) | **Beta demo finished when all seven stories pass.** |
 
 ## Completion and verification
 

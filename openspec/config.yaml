@@ -3,7 +3,7 @@ schema: spec-driven
 context: |
   Link-up uses plain JavaScript, Bun, htmx, and regular DOM components.
   Follow AGENTS.md. Keep architecture in docs/DESIGN.md and story acceptance
-  criteria in docs/ROADMAP_Detailed.md until an individual story is adopted.
+  criteria in docs/ROADMAP.md until an individual story is adopted.
   The pilot only verifies default-page loading and login-component visibility.
   Authentication and beta-demo features are outside this pilot.
 

@@ -15,10 +15,7 @@ user-facing stories. Reviewed against the current checkout on November 22, 2026.
 Sources:
 
 - [README and implementation status](../README.md)
-- [Application overview](DESIGN.md)
-- [Locality architecture](locality-design.md)
-- [Network and search decisions](network-search-decisions.md)
-- [Regional search architecture](regional-search-recap.md)
+- [Design and architecture](DESIGN.md)
 
 ## Current baseline
 
@@ -978,7 +975,7 @@ must be decided in E1-S6 before E9-S1 exposes them.
 Remote-region travel mode, advanced/background message delivery, attachments,
 structured sharing, groups/events, public posts, shared places/check-ins,
 audio/video, device linking/identity recovery, and ad delivery remain deferred
-or uncommitted as recorded in the network and search decisions. They are not
+or uncommitted as recorded in [DESIGN](DESIGN.md#excluded-and-deferred-features). They are not
 implicit acceptance criteria for the stories above. Supported notifications for
 messages received by an active application belong to E10-S6; that does not
 promise background delivery.

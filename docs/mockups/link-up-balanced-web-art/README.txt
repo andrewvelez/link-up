@@ -17,5 +17,5 @@ Mockup names, ages, status indicators, map circles and counts are fictional.
 
 These are concept assets, not an implementation or delivery specification.
 The About screenshot is historical; the current pages are Default and Profiles.
-Follow ../../DESIGN.md and ../../ROADMAP_Detailed.md for current disclosure
+Follow ../../DESIGN.md and ../../ROADMAP.md for current disclosure
 policy and delivery scope. The text-search beta does not require a live map.

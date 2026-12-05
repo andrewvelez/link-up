@@ -51,19 +51,8 @@ overlay for sustained network loss is not yet implemented.
 
 ## Next delivery target
 
-The [Speed Sprint](docs/Speed_Sprint_Detailed.md) targets a **text-search beta
-demo**: a functional PWA page with a defined local profile-text store, text
-queries, and displayed results. Photos, geolocation, peer networking, regional
-indexes, and messaging follow later. The demo uses synthetic profiles and keeps
-owner data encrypted; it does not publish real profiles.
-
-The beta completes at roadmap story **E13-S5**, after the seven selected stories
-pass. The former two-device prototype has been removed. MVP scope remains to be
-agreed; the beta is not an MVP. Full Version 1 completion remains E13-S4.
+TBD
 
 ## Project documentation
 
 - [Design and architecture](docs/DESIGN.md)
-- [Implementation roadmap](docs/ROADMAP_Detailed.md)
-- [Text-search beta demo sprint](docs/Speed_Sprint_Detailed.md)
-- [Network and search decisions](docs/network-search-decisions.md)
