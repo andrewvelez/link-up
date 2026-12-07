@@ -49,10 +49,6 @@ The design keeps authoritative user data and essential logic on-device while
 requiring network access for product functionality. The planned interaction-blocking
 overlay for sustained network loss is not yet implemented.
 
-## Next delivery target
-
-TBD
-
 ## Project documentation
 
 - [Design and architecture](docs/DESIGN.md)

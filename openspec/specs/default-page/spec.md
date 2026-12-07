@@ -26,4 +26,3 @@ custom element. Disabled controls are permitted in the current placeholder.
 Implemented baseline. Executable acceptance test:
 [test/acceptance/default-page.acceptance.js](../../../test/acceptance/default-page.acceptance.js).
 Run `bun run acceptance`. The test does not fill, submit, or validate the form.
-This baseline is not a completion claim for any beta-demo story.

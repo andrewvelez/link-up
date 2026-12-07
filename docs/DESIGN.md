@@ -1,6 +1,6 @@
 # Link-up Design
 
-Updated: December 3, 2026
+Updated: December 5, 2026
 
 ## 1. Overview
 
@@ -11,29 +11,17 @@ Link-up is a local-first, mobile-first Progressive Web App (PWA) that helps peop
 - **Local authority.** Business logic runs on the device. The device holds the definitive copy of user-owned data, encrypted.
 - **Privacy by default.** Private data stays private unless its owner permits sharing.
 - **Free communication.** Messaging costs users nothing always, in the spirit of the [Zen of Reticulum](https://reticulum.network/zenofreticulum.html).
-- **$0 launch cost.** Any later costs must be small enough for limited ad revenue to cover. Ad delivery is deferred. Servers for distribution, connections, relays, and permitted backup are acceptable if they preserve local authority.
+- **$0 initial operating cost.** Ongoing costs must be small enough for limited ad revenue to cover. Ad delivery is outside the current design scope. Servers for distribution, connections, relays, and permitted backup are acceptable if they preserve local authority.
 - **Network required.** All features need network access, including local search. Cached assets let the interface load during an outage, but the app does not work offline. See Connectivity (section 7).
 
-**Goal.** Eventually match the functionality of Sniffies. Version 1 covers geographic discovery, searchable profiles, and basic private messaging.
+**Goal.** Match the functionality of Sniffies. The design covers geographic discovery, searchable profiles, and basic private messaging.
 
 ## 2. Scope and Status
 
 This document owns design and architecture. Related documents:
 
 - README describes the implemented baseline.
-- ROADMAP.md owns story acceptance, dependencies, gates, and estimates. It is an early draft; a story's presence is not an implementation commitment.
-- Speed Sprint selects the beta stories.
 - `docs/archived/` holds historical material.
-
-### Delivery targets (proposed)
-
-| Target | Scope | Stories |
-| --- | --- | --- |
-| **Beta** (text-search demo) | Encrypted owner-profile editing and unlock; local name/bio search over synthetic summaries; accessible results page. No photos, geolocation, H3, peer networking, snapshots, messaging, or notifications. | E1-S1, E1-S2, E2-S1, E5-S6, E9-S4, E12-S1, E13-S5 |
-| **Version 1** | Everything in the roadmap through E13-S4, after full acceptance and release-readiness checks. | E1–E13 |
-| **MVP** | Undecided. | — |
-
-The beta ends at E13-S5. There is no separate two-device prototype (E13-S1 is retired). Story IDs are stable; execution follows the roadmap's beta-first order.
 
 ### Current implementation
 
@@ -52,14 +40,14 @@ The SHELL-001 spec covers only default-page loading and login visibility.
 
 ## 3. Profiles and Data
 
-Users create and edit profiles stored on their device, choose what to share, and view profiles shared with them. The initial profile is a display name and bio; further fields are undecided. E2-S2 adds one encrypted photo, kept separate from any version approved for discovery. Photos do not gate text search or publication.
+Users create and edit profiles stored on their device, choose what to share, and view profiles shared with them. The profile text fields are a display name and bio; further fields are undecided. The photo proposal allows one encrypted photo, kept separate from any version approved for discovery. Text search and publication do not require photos.
 
 ### Publication
 
 New profiles are excluded from search. Explicit opt-in publishes a permitted summary to intended recipients; it does not grant access to details.
 
-- E2-S3 versions outgoing updates and distinguishes local saves from publication awaiting delivery.
-- E2-S4 stops publication and issues withdrawals that older updates cannot reverse.
+- Version outgoing updates and distinguish local saves from publication awaiting delivery.
+- Stopping publication issues withdrawals that older updates cannot reverse.
 
 ### Data levels
 
@@ -67,7 +55,7 @@ New profiles are excluded from search. Explicit opt-in publishes a permitted sum
 | --- | --- | --- |
 | Discovery | Minimal data to find relevant users, possibly only a network identifier in a geographic index | Geographic index |
 | Summary | Permitted properties needed to display and filter results | Regional search system |
-| Detail | Full profile | Owner's node, with explicit permission (E9-S2) |
+| Detail | Full profile | Owner's node, with explicit permission |
 
 Rules:
 
@@ -79,9 +67,9 @@ Rules:
 - Treat shared indexes as sensitive and control access to them.
 - Recipients may search authorized data decrypted in memory. Withdrawal cannot erase copies they retained.
 
-E7 delivers summaries to a configured regional builder, orders lifecycle events, converges after movement or reconnect, scopes replication, releases caches, and propagates permitted backup and deletion. Remote copies follow the same lifecycle rules and are never authoritative. Protocols, acknowledgements, retention, conflict resolution, and backup coverage are undefined.
+Regional replication delivers summaries to a configured regional builder, orders lifecycle events, converges after movement or reconnect, scopes replication, releases caches, and propagates permitted backup and deletion. Remote copies follow the same lifecycle rules and are never authoritative. Protocols, acknowledgements, retention, conflict resolution, and backup coverage are undefined.
 
-### Beta record shape
+### Profile text record
 
 A persisted profile text record holds a stable ID, display name, bio, ownership, and revision. Encrypted owner records stay separate from synthetic demo summaries.
 
@@ -89,11 +77,9 @@ A persisted profile text record holds a stable ID, display name, bio, ownership,
 
 Location must stay useful for discovery while revealing only the precision the user permits.
 
-- **Initial mode:** city-level disclosure.
-- **Later mode:** explicit precise disclosure, possibly within a few meters (a few yards) (E3-S5).
+- **Default mode:** city-level disclosure.
+- **Optional mode:** explicit precise disclosure, possibly within a few meters (a few yards).
 - **Rule:** no shared representation reveals more than the chosen mode allows.
-
-Location processing is later Version 1 work.
 
 ### Cost constraint
 
@@ -138,7 +124,7 @@ Only h3-js is installed. The rest are proposals.
 | Optional boundary fallback | [TIGERweb REST](https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_restmapservice.html) |
 | Optional map rendering | [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) or [Leaflet](https://leafletjs.com/) (neither supplies tiles) |
 
-Locality resolution and search must work without the optional services. When resolution is uncertain, show "unavailable" rather than publish a finer position (E3-S2). Choosing a map library does not settle tile supply, which is a separate decision.
+Locality resolution and search must work without the optional services. When resolution is uncertain, show "unavailable" rather than publish a finer position. Choosing a map library does not settle tile supply, which is a separate decision.
 
 ### H3 indexing
 
@@ -231,28 +217,28 @@ A **document** holds the fields supplied to the engine. An **inverted index** ma
 
 granthdb holds encrypted owner records. Orama's index is derived and rebuildable from stored summaries. Persisted owner-derived summaries and search artifacts are encrypted; authorized queries may use decrypted data in memory.
 
-For later regional discovery, Orama may retain permitted shared summaries and snapshots without a duplicate database, unless a specific storage need arises. Keeping documents in memory does not survive a reload, and persisting an engine does not provide distribution or backup.
+For regional discovery, Orama may retain permitted shared summaries and snapshots without a duplicate database, unless a specific storage need arises. Keeping documents in memory does not survive a reload, and persisting an engine does not provide distribution or backup.
 
-### Beta text search (E5-S6)
+### Text search
 
-Use Orama to match synthetic display names and bios from the persisted store. The story defines:
+Use Orama to match synthetic display names and bios from the persisted store. Open questions include:
 
 - Matching rules and empty-query behavior.
 - Stable result ordering.
 - Insert, update, and delete handling.
 - Index reopen or rebuild from stored summaries after reload.
 
-Private owner records are excluded unless a local-only demo dataset includes them. The story resolves any failed validation. H3 and shared-index validation do not block it.
+Private owner records are excluded unless a local-only demo dataset includes them. Text matching is independent of geographic search and shared-index validation.
 
-The results page needs labeled controls, keyboard-accessible navigation to profile editing, and loading, empty, and failure states. Results must identify demo data and imply no real presence or location. The beta needs no map data or tiles.
+The results page needs labeled controls, keyboard-accessible navigation to profile editing, and loading, empty, and failure states. Results must identify demo data and imply no real presence or location. Text search needs no map data or tiles.
 
-### Geographic queries (E5-S1 to E5-S5)
+### Geographic queries
 
-- **E5-S1:** radius filtering and nearest-first ordering by disclosed distance. These are separate capabilities; a text index provides neither. Distance must respect the disclosure policy, so fine cell centers cannot expose an unpermitted position.
-- **E5-S2:** include neighboring cells near boundaries; deduplicate by profile identity and accepted version. Distinguish missing coverage from an empty result.
-- **E5-S3:** agreed structured filters.
-- **E5-S4:** density-adaptive discovery and supported locality definitions.
-- **E5-S5:** freshness. Search a usable local index while updates and missing regions load in the background. Show coverage and freshness. Failed refreshes keep usable data; expired and withdrawn profiles stay excluded.
+- **Distance:** radius filtering and nearest-first ordering by disclosed distance. These are separate capabilities; a text index provides neither. Distance must respect the disclosure policy, so fine cell centers cannot expose an unpermitted position.
+- **Boundaries:** include neighboring cells near boundaries; deduplicate by profile identity and accepted version. Distinguish missing coverage from an empty result.
+- **Filters:** agreed structured filters.
+- **Locality:** density-adaptive discovery and supported locality definitions.
+- **Freshness:** search a usable local index while updates and missing regions load in the background. Show coverage and freshness. Failed refreshes keep usable data; expired and withdrawn profiles stay excluded.
 
 Prefetching neighboring regions is a possible optimization. Background refresh obeys the connectivity policy.
 
@@ -300,7 +286,7 @@ Building an index and searching it are separate jobs:
 3. Phones load snapshots and search locally.
 4. Updates arrive while the current index stays searchable.
 
-Shared snapshots spare each phone from repeating the indexing work, but loading still costs bandwidth, memory, and processing. E5-S1 sets transfer and phone-resource budgets, to be verified before distributed-index work.
+Shared snapshots spare each phone from repeating the indexing work, but loading still costs bandwidth, memory, and processing. Transfer and phone-resource budgets remain undefined.
 
 ### Regions and routing
 
@@ -317,21 +303,21 @@ October examples included snapshots covering Atlanta and communities within 25 m
 
 Boundary searches may need neighboring regions; deduplicate overlaps by profile ID and accepted version. Smaller H3 segments might reduce transfer and overlap, but merging is unverified. H3 parent relationships are exact in the hierarchy; geographic containment across resolutions is approximate. Administrative boundaries are separate.
 
-- **E7-S4:** regional routing and replication, after the configured-region path works.
-- **E7-S5:** follow movement; release unneeded subscriptions and caches under retention rules, preserving owner data and usable searches.
+- Regional routing and replication must respect the configured geographic scope.
+- Follow movement; release unneeded subscriptions and caches under retention rules, preserving owner data and usable searches.
 
 ### Snapshot lifecycle
 
-| Stage | Responsibility | Story |
-| --- | --- | --- |
-| Initial build | A fixed builder creates a full snapshot with coverage, compatibility, and update position | E8-S1 |
-| Client load | Validate and retain a working copy; reject unusable ones; measure phone costs | E8-S2 |
-| Initial refresh | Validate full replacement snapshots before activation; keep usable state on failure; exclude expired data | E8-S3 |
-| Version 1 updates | Choose an update strategy within measured budgets, with failure recovery | E8-S4 |
-| Builder qualification | Verify authorized builders and artifacts within resource limits | E8-S5 |
-| Failure and handoff | Resume from compatible saved state without full rebuild | E8-S6 |
+| Stage | Responsibility |
+| --- | --- |
+| Snapshot creation | A fixed builder creates a full snapshot with coverage, compatibility, and update position |
+| Client load | Validate and retain a working copy; reject unusable ones; measure phone costs |
+| Refresh | Validate full replacement snapshots before activation; keep usable state on failure; exclude expired data |
+| Update strategy | Fit measured budgets and support failure recovery; strategy remains open |
+| Builder qualification | Verify authorized builders and artifacts within resource limits |
+| Failure and handoff | Resume from compatible saved state without full rebuild |
 
-Earlier proposals planned a full build followed by incremental deltas that avoid re-indexing on every phone. That optimization needs validation. E8-S3 starts with full replacement snapshots, and E8-S4 picks the Version 1 strategy from evidence.
+Full replacement snapshots are the baseline proposal. Incremental deltas that avoid re-indexing on every phone are an unvalidated optimization; the update strategy remains open.
 
 Index format and rules must stay compatible across software versions, and a compatible release need not force a rebuild. A successor builder loads a compatible index and continues from its recorded update position. Clients keep a usable index when refreshes, builders, or versions fail, subject to expiry, withdrawal, and connectivity rules.
 
@@ -339,7 +325,7 @@ Index format and rules must stay compatible across software versions, and a comp
 
 Builder candidates should have sustained uptime, stable connectivity, spare CPU and memory, external power, unmetered networking, regional data access, and successful builds. Other peers may serve downloads independently. The proposal calls for one active builder with standbys; a pool of ten is an illustration. Rotation is unnecessary while a reliable node serves well, and small ranking changes should not force a handoff.
 
-Election, qualification, verification, failover, and handoff are unresolved. The roadmap begins with one fixed builder. A secure connection does not prove a snapshot holds correct, authorized data. Builder and standby coverage must fit the minimum-scope rule and the budget.
+Election, qualification, verification, failover, and handoff are unresolved. A fixed builder is the baseline proposal. A secure connection does not prove a snapshot holds correct, authorized data. Builder and standby coverage must fit the minimum-scope rule and the budget.
 
 ## 7. Connectivity
 
@@ -349,13 +335,13 @@ Online → sustained loss → blocking offline overlay → connectivity restored
 
 The app needs network access for all functionality. "Local-first" refers to data authority and execution, not offline use.
 
-The planned overlay shades the current page, blocks interaction, and states "The app is offline." The page stays in place beneath it. Brief interruptions (a ten-second drop, for example) should not trigger it. It disappears when connectivity returns. The policy applies at startup and after connection loss. E12-S1 defines timing and criteria; ten seconds is an example, not a threshold. An unreachable profile owner is a separate condition. The overlay is unimplemented.
+The proposed overlay shades the current page, blocks interaction, and states "The app is offline." The page stays in place beneath it. Brief interruptions (a ten-second drop, for example) should not trigger it. It disappears when connectivity returns. The policy applies at startup and after connection loss. Timing and criteria are open; ten seconds is an example, not a threshold. An unreachable profile owner is a separate condition. The overlay is unimplemented.
 
 ## 8. Networking
 
-No peer transport or P2P database is chosen. The assessments below are from October 30 documentation and source review, not integration tests. Revalidate capabilities, licenses, and browser limits in the story that needs them.
+No peer transport or P2P database is chosen. The assessments below are from October 30 documentation and source review, not integration tests. Capabilities, licenses, and browser limits need validation for the intended use.
 
-**Transport.** JavaScript libp2p leads. It offers peer identities, secure connections, discovery, publish/subscribe, and browser WebRTC. Direct WebRTC is an alternative if the chosen database already handles replication and connections. Signaling and relays need a deployment and cost plan.
+**Transport.** JavaScript libp2p leads. It offers peer identities, secure connections, discovery, publish/subscribe, and browser WebRTC. Direct WebRTC is an alternative if the chosen database already handles replication and connections. Signaling and relay deployment requirements and costs remain open.
 
 Iroh's browser build relays all connections, raising relay dependence. Pear requires an installed runtime, which violates the browser-only requirement.
 
@@ -363,7 +349,7 @@ Iroh's browser build relays all connections, raising relay dependence. Pear requ
 
 | Candidate | Strengths | Open questions |
 | --- | --- | --- |
-| Peerbit (first to investigate) | libp2p base; browser WebRTC; searchable distributed documents; sharding and replication ranges | Mapping replication to geography; browser resource use; distributing Orama artifacts without redundant indexing |
+| Peerbit | libp2p base; browser WebRTC; searchable distributed documents; sharding and replication ranges | Mapping replication to geography; browser resource use; distributing Orama artifacts without redundant indexing |
 | RxDB | Local structured queries; WebRTC and backend replication | Geographic scoping through the P2P plugin; paid features; overlap with Orama |
 | OrbitDB | Browser and Node; eventual consistency; libp2p sync | Geographic partitioning; efficient search; document queries iterate records |
 
@@ -379,17 +365,17 @@ Sources: [libp2p](https://docs.libp2p.io/guides/webrtc-browser-connectivity/), [
 
 ### Connection layer
 
-The layer must support automatic connection, signaling and NAT traversal, relays when direct links fail, bounded reconnects, and automatic regional entry. E6 starts with configured, authenticated peers and grows to automatic regional discovery. Secure public hosting is part of that work; the loopback-only Bun host provides neither public hosting nor TLS.
+The layer must support automatic connection, signaling and NAT traversal, relays when direct links fail, bounded reconnects, and automatic regional entry. Configured, authenticated peers and automatic regional discovery are design options. The loopback-only Bun host provides neither public hosting nor TLS.
 
-Direct versus relay-only connection is a privacy and cost choice, because direct links expose peer IP addresses. Network identities bind to authenticated local accounts, and requests need authorization before data exchange. Measure infrastructure limits against the launch budget.
+Direct versus relay-only connection is a privacy and cost choice, because direct links expose peer IP addresses. Network identities bind to authenticated local accounts, and requests need authorization before data exchange. Infrastructure limits must fit the cost constraint.
 
 ### Backup
 
-A persistent server peer may retain permitted replicated data. Backup is not a master copy and not a beta prerequisite. E7-S6 covers permitted server backup, recovery, removals, and reconnect convergence; coverage, retention, implementation, and cost are open. Remote backup cannot replace encrypted owner data or recover data it never held.
+A persistent server peer may retain permitted replicated data. Backup is not a master copy. Permitted server backup, recovery, removals, and reconnect convergence are design considerations; coverage, retention, implementation, and cost are open. Remote backup cannot replace encrypted owner data or recover data it never held.
 
 ## 9. Messaging
 
-Users exchange private one-to-one text and keep encrypted history locally. [Converse](https://conversejs.org/docs/) over XMPP is the planned browser library. It is neither installed nor integrated. E10-S1 and E10-S4 must resolve:
+Users exchange private one-to-one text and keep encrypted history locally. [Converse](https://conversejs.org/docs/) over XMPP is the proposed browser library. It is neither installed nor integrated. Open questions include:
 
 - Its relationship to the peer layer.
 - XMPP server and connection configuration.
@@ -397,43 +383,90 @@ Users exchange private one-to-one text and keep encrypted history locally. [Conv
 - End-to-end encryption. Transport encryption alone does not make content private.
 - Persistence in granthdb.
 
-Version 1 offers basic messaging with eventual consistency.
+The messaging design uses eventual consistency.
 
-- **E10-S2:** the sender's device retains undelivered messages, encrypted, and retries after reconnect or reload without duplicate entries. The conversation view shows local history, send and retry controls, and delivery status.
-- **E10-S4:** decide whether intermediary storage is needed and set retention.
-- **E10-S5:** verify history identity and ordering under delayed, repeated, or reordered delivery.
-- **E10-S6:** permission handling and platform notifications while the browser or PWA can receive them, honoring blocking and private-content preferences. Handle denied permission and unsupported platforms clearly. Closed-app push is unresolved or deferred.
+- **Delivery:** the sender's device retains undelivered messages, encrypted, and retries after reconnect or reload without duplicate entries. The conversation view shows local history, send and retry controls, and delivery status.
+- **Intermediary storage:** decide whether intermediary storage is needed and set retention.
+- **History:** verify history identity and ordering under delayed, repeated, or reordered delivery.
+- **Notifications:** permission handling and platform notifications while the browser or PWA can receive them, honoring blocking and private-content preferences. Handle denied permission and unsupported platforms clearly. Closed-app push is unresolved.
 
-Library capabilities do not widen the Version 1 scope. Richer messaging waits for version 2.
+Library capabilities do not determine the application's messaging scope. Richer messaging is outside the current design scope.
 
 ## 10. Accounts, Blocking, and Abuse Controls
 
-**Access.** The shell and synthetic beta browsing are public. A local demo-account unlock suffices for beta encrypted owner records. E1-S6 defines account creation, sign-in and sign-out, local unlock, and binding identity to encryption keys and later peer and messaging identities. The disabled email/password mockup sets no authentication or recovery design. Public demo access grants no access to private features.
+**Access.** The shell and synthetic profile browsing are public. Account creation, sign-in and sign-out, local unlock, and binding identity to encryption keys and peer and messaging identities remain design questions. The disabled email/password mockup sets no authentication or recovery design. Public demo access grants no access to private features.
 
-Anonymous publication, private owner-detail access, and messaging are excluded. E1-S6 must decide, before E9-S1, whether unauthenticated users may read real opted-in summaries.
+Anonymous publication, private owner-detail access, and messaging are excluded. Whether unauthenticated users may read real opted-in summaries is open.
 
-**Blocking (E11-S1).** A local, account-scoped block list applies across discovery, profile access, and messaging. Clients filter results, so regional snapshots need not vary per viewer. That is a display mechanism; it does not stop a blocked recipient from holding a summary distributed earlier. Owner-detail and message authorization are separate checks, and blocking cannot erase retained copies.
+**Blocking.** A local, account-scoped block list applies across discovery, profile access, and messaging. Clients filter results, so regional snapshots need not vary per viewer. That is a display mechanism; it does not stop a blocked recipient from holding a summary distributed earlier. Owner-detail and message authorization are separate checks, and blocking cannot erase retained copies.
 
 **Abuse controls**
 
-- **E11-S2:** validate untrusted input at feature boundaries, and validate each transport before accepting traffic.
-- **E11-S3:** actionable reporting, consent over shared evidence, moderation responsibilities, report progress, and evidence retention.
-- **E11-S4:** verify authorization and resource limits across the whole network.
+- **Validation:** validate untrusted input at feature boundaries, and validate each transport before accepting traffic.
+- **Reporting:** actionable reporting, consent over shared evidence, moderation responsibilities, report progress, and evidence retention.
+- **Network limits:** verify authorization and resource limits across the whole network.
 
-## 11. Excluded and Deferred Features
+Trust and Agreement (proposed)
+
+Peers are untrusted, and the design needs no region-wide consensus. Each record has one writer (its owner), and each region has one publisher (its builder). Agreement is needed only for a short list of administrative facts, listed below.
+
+Principle. Receivers verify, and the sender's software is never trusted. Every message passes schema, version, state, size, and rate checks, and every record passes signature and expiry checks. These checks show a message is well-formed and authentic, not that its sender is honest. Anything that must hold regardless of client behavior is limited by what peers are given, by cost, and by rate.
+
+Records
+Each summary carries the owner's signature, a monotonic version, and an expiry.
+The highest valid version per owner wins. No vote is involved.
+Withdrawal is a signed tombstone with a higher version, so older updates cannot reverse it.
+A publisher can withhold a tombstone but cannot forge one. The exposure lasts until the record's expiry, so the expiry window sets the bound.
+Snapshots
+The builder signs a manifest listing region, coverage, compatibility version, update position, content hash, and the previous manifest's hash.
+Clients verify the signature and hash chain before activating a snapshot, and keep the current one on failure.
+A successor builder continues from the recorded update position, and the chain lets clients confirm it did.
+A builder can withhold or delay records. It cannot forge them.
+Regional authority
+Each region's builder public key is pinned in the app release. A compromised host could ship a different key, so authentic distribution protects this whole scheme.
+The proposal uses one key per region. Two or three operators could alternatively co-sign (threshold signing) without changing client verification.
+Key rotation is a manifest signed by the outgoing key.
+Authority covers only the current builder, region membership, region moves, and the regional blocklist.
+Region moves
+
+The builder accepts only the latest signed move record, so an identity is active in one region at a time. The handoff rule between regions with different builders is open.
+
+Identity cost (open)
+
+Signatures prove authorship, not that a person is real. If accounts are free, one person can hold many identities across regions. Candidates within the $0 constraint:
+
+Invite codes
+Proof-of-work at registration
+Builder-enforced per-identity rate limits
+
+Phone verification and payment are excluded for now on cost and data-collection grounds. This decision is more important than any consensus choice.
+
+Member-only reads (open)
+
+Regional snapshots would be encrypted to members, which requires key issuance and key rotation when a member is removed. This raises the cost of bulk collection. It does not prevent it, because any member can copy data or share a key. That is consistent with treating public profiles as advertisements.
+
+Moderation
+
+Reports go to a regional operator. A signed regional blocklist is published with the snapshot and applied by clients alongside personal blocks.
+
+Out of scope
+
+Raft, Paxos, and Byzantine fault-tolerant consensus. Browser peers are too intermittent and numerous to act as voters, and consensus does not solve fake identities.
+
+## 11. Features Outside the Current Design Scope
 
 | Feature | Status |
 | --- | --- |
 | Anonymous publication, private owner-detail access, anonymous messaging | Excluded |
 | Read receipts, typing indicators | Excluded |
-| Remote-region browsing, travel mode | Deferred |
-| Advanced delivery, background notifications, attachments, structured sharing | Not committed for launch |
-| Groups, events, group messaging | Deferred |
-| Regional public posts | Deferred |
-| Shared place listings, check-ins, activity counts | Deferred |
-| Live audio and video | Deferred |
-| Device linking, identity recovery | Deferred |
-| Ad delivery and measurement | Deferred |
+| Remote-region browsing, travel mode | Outside current scope |
+| Advanced delivery, background notifications, attachments, structured sharing | Outside current scope |
+| Groups, events, group messaging | Outside current scope |
+| Regional public posts | Outside current scope |
+| Shared place listings, check-ins, activity counts | Outside current scope |
+| Live audio and video | Outside current scope |
+| Device linking, identity recovery | Outside current scope |
+| Ad delivery and measurement | Outside current scope |
 
 ## 12. Architecture
 
@@ -475,12 +508,12 @@ Link-up PWA ↔ granthdb ↔ SQLite/WASM ↔ OPFS (IndexedDB fallback)
 Rules:
 
 - Use versioned, account-scoped records and encryption keys.
-- Define the unlock and key lifecycle, account isolation, and clear failures, with no plaintext fallback (E1-S1, E1-S2).
-- Migrations and failed writes must preserve recoverable data. Give honest guidance on browser eviction and unavailable keys (E1-S3, E12-S4).
-- User-controlled export (E1-S4) and local deletion or withdrawal (E1-S5) are separate work.
-- How Converse's message persistence integrates with application storage is open (E10-S1, E10-S4).
+- Define the unlock and key lifecycle, account isolation, and clear failures, with no plaintext fallback.
+- Migrations and failed writes must preserve recoverable data. Give honest guidance on browser eviction and unavailable keys.
+- User-controlled export and local deletion or withdrawal are distinct operations.
+- How Converse's message persistence integrates with application storage is open.
 
-Validate granthdb's SQLite/WASM, OPFS, and fallback path in E1-S1, and basic Orama text search in E5-S6. Geographic search and shared-index compatibility are later validations (E5-S1, E8), not beta prerequisites.
+granthdb's SQLite/WASM, OPFS, and fallback path, basic Orama text search, geographic search, and shared-index compatibility remain unvalidated.
 
 ### Peer connection boundary
 
@@ -488,11 +521,11 @@ Validate granthdb's SQLite/WASM, OPFS, and fallback path in E1-S1, and basic Ora
 Link-up peer ↔ untrusted network and signaling/relay infrastructure ↔ Link-up peer
 ```
 
-The transport is unselected. Resolve direct-connection privacy and any relay-only requirement before peer networking ships.
+The transport is unselected. Direct-connection privacy and any relay-only requirement remain open.
 
 ### Hosting and packaging
 
-The deployment artifact is `dist/link-up`, a full-stack executable for VPS deployment. It embeds the PWA assets and serves them over local HTTP routes. It currently listens on `127.0.0.1` on an OS-assigned port (`port: 0`) and logs the URL at startup. Public proxy and TLS arrangements come in E6-S1 and E13-S2.
+The deployment artifact is `dist/link-up`, a full-stack executable for VPS deployment. It embeds the PWA assets and serves them over local HTTP routes. It currently listens on `127.0.0.1` on an OS-assigned port (`port: 0`) and logs the URL at startup. Public proxy and TLS arrangements are unresolved.
 
 All shipped source lives under `src/`. The build copies browser assets into `dist/` and stages third-party assets from `node_modules/` into `dist/external/`, preserving asset URLs. `dist/` is generated and never edited directly.
 
@@ -531,43 +564,39 @@ Entry (/) → Default (login component) → Explore → Profiles (Map and Grid) 
 
 The manifest's single start URL, `/`, serves Default. The login component is a placeholder; authentication and post-sign-in navigation are unimplemented.
 
-The beta adds navigation to profile editing and working text search, with a local demo unlock instead of remote sign-in. E1-S6 later defines authentication and whether unauthenticated users may browse real opted-in summaries.
-
 ### Recovery
 
-- **E12-S2:** coordinate application updates with stored-data and index compatibility, leaving recoverable state after failed or interrupted updates.
-- **E12-S3:** restore publication, discovery, and conversations after reconnection, preserving owner data.
-- **E12-S4:** explain unavailable storage or keys, and supply supported recovery procedures.
+- **Updates:** coordinate application updates with stored-data and index compatibility, leaving recoverable state after failed or interrupted updates.
+- **Reconnection:** restore publication, discovery, and conversations after reconnection, preserving owner data.
+- **Storage and keys:** explain unavailable storage or keys, and supply supported recovery procedures.
 
 Disposable caches cannot substitute for owner-data recovery.
 
 ### Distribution
 
-The app downloads from a central server and needs integrity verification, which hosting alone does not provide. E13-S2 establishes authentic distribution and recoverable updates for the Bun executable and the PWA, including manual deployment, public HTTPS hosting, and rollback.
+The app downloads from a central server and needs integrity verification, which hosting alone does not provide. Authentic distribution and recoverable updates for the Bun executable and the PWA, including manual deployment, public HTTPS hosting, and rollback, remain design requirements.
 
-The build only bundles the application. Acceptance testing is a separate command that builds first. The Version 1 release gate requires specification, unit, behavior, and browser acceptance checks, plus successful production bundling, before the release artifact is kept. Deployment is separate and not automated.
+The build only bundles the application. Acceptance testing is a separate command that builds first. Deployment is separate and not automated.
 
 ## 13. Open Decisions
 
-Resolve each decision in the story that needs it. This list adds no gates. Finish the text-search beta before requiring geographic or distributed-search validation.
+| Area | Open decisions |
+| --- | --- |
+| Storage and text search | granthdb persistence and fallback; key lifecycle; matching and reload behavior; derived-index handling |
+| Accounts and access | Authentication; identity and key binding; network entry; unauthenticated viewing of real summaries |
+| Profile schema | Remaining fields; discovery and summary records; acknowledgements; expiry; withdrawal; deletion; version ordering |
+| Locality policy | Base H3 resolution; visible-user target; expansion rules; neighborhood and metro definitions; ambiguous mappings; shared precision |
+| Position updates | Jitter and movement thresholds; driving-speed adaptation; refresh interval; expiry window |
+| Geographic search | Radius; nearest-first ordering and tie-breaking; filters; coverage; privacy; phone costs |
+| Maps and reference data | Reference-data preparation; map rendering; tile supply within cost and provider terms |
+| Network and replication | libp2p validation; Peerbit versus RxDB and OrbitDB; regional scoping; reconnect convergence; owner retrieval; direct versus relay privacy |
+| Shared search artifacts | Orama snapshot loading and compatibility; segment merging; transfer, memory, and CPU budgets; whether deltas avoid re-indexing |
+| Builders and backups | Selection and verification; failover; update position; retention; deletion propagation; recovery; cost |
+| Messaging | Converse integration; end-to-end encryption; identities; persistence; delivery and retention; notifications |
+| Abuse controls | Blocking enforcement; input validation; moderation; resource limits |
+| Recovery and distribution | Overlay timing; migrations; update integrity; rollback; public hosting; key-failure guidance |
 
-| Area | Open decisions | Stories |
-| --- | --- | --- |
-| Storage and beta search | granthdb persistence and fallback; key lifecycle; matching and reload behavior; derived-index handling | E1-S1, E1-S2, E2-S1, E5-S6, E9-S4 |
-| Accounts and access | Authentication; identity and key binding; network entry; unauthenticated viewing of real summaries | E1-S6, E6, E9-S1 |
-| Profile schema | Remaining fields; discovery and summary records; acknowledgements; expiry; withdrawal; deletion; version ordering | E2, E7 |
-| Locality policy | Base H3 resolution; visible-user target; expansion rules; neighborhood and metro definitions; ambiguous mappings; shared precision | E3, E4, E5-S4 |
-| Position updates | Jitter and movement thresholds; driving-speed adaptation; refresh interval; expiry window | E3-S3, E3-S4 |
-| Geographic search | Radius; nearest-first ordering and tie-breaking; filters; coverage; privacy; phone costs | E5-S1 to E5-S5 |
-| Maps and reference data | Reference-data preparation; map rendering; tile supply within cost and provider terms | E4, E9-S5 |
-| Network and replication | libp2p validation; Peerbit versus RxDB and OrbitDB; regional scoping; reconnect convergence; owner retrieval; direct versus relay privacy | E6, E7-S4, E9-S2 |
-| Shared search artifacts | Orama snapshot loading and compatibility; segment merging; transfer, memory, and CPU budgets; whether deltas avoid re-indexing | E5-S1, E8-S1 to E8-S4 |
-| Builders and backups | Selection and verification; failover; update position; retention; deletion propagation; recovery; cost | E7-S6, E8-S5, E8-S6 |
-| Messaging | Converse integration; end-to-end encryption; identities; persistence; delivery and retention; notifications | E10 |
-| Abuse controls | Blocking enforcement; input validation; moderation; resource limits | E11 |
-| Recovery and distribution | Overlay timing; migrations; update integrity; rollback; public hosting; key-failure guidance | E12, E13-S2 |
-
-Operating cost and device-resource needs cannot yet be assessed. Measure regional loading and updates on phones, and the cost of builders, backups, signaling and relays, XMPP, and central distribution, as each is built. Resolve failed validations and budget gaps before dependent launch work. The $0 launch target stands. MVP scope and acceptance remain open.
+Operating cost and device-resource needs remain unmeasured, including regional loading and updates on phones, builders, backups, signaling and relays, XMPP, and central distribution. The $0 initial operating cost constraint stands.
 
 ## 14. Decision History
 
@@ -578,16 +607,16 @@ Git history shows how the design evolved. Newer entries supersede broader earlie
 | Oct 9–12, 2026 | Regional search reasoning and first engine comparisons. Examples fix no boundaries or pool sizes. |
 | Oct 30–31 | Network and library synthesis; minimum replication scope; client-side blocking. Library notes are dated assessments. |
 | Nov 16 | Separated local authority, browser and host duties, storage proposal, and untrusted peer boundary. |
-| Nov 22 | Beta-first delivery; separate encrypted owner records and summaries; staged Orama validation; city-level disclosure; authenticated private-feature access; two-device prototype retired. |
+| Nov 22 | Separate encrypted owner records and summaries; city-level disclosure; authenticated private-feature access. |
 | Nov 24–Dec 1 | Default page moved into `src/`; Open Props replaced Milligram; separate build, spec, unit, behavior, and browser commands. |
 
 Consequences:
 
 - Complete profiles and master backups from early examples do not replace encrypted owner storage and permitted summaries.
 - Fine H3 indexing does not establish city-level disclosure.
-- Index deltas and builder pool sizes are not assumed capabilities. The roadmap begins with a fixed builder and full replacement snapshots.
+- Index deltas and builder pool sizes are not assumed capabilities. A fixed builder and full replacement snapshots are the baseline proposal.
 
-**Current directions:** granthdb for owner storage (E1-S1); H3 for geographic indexing (E3-S1); Orama for search (E5-S6, E5-S1, E8); Converse and XMPP for messaging (E10-S1, E10-S4). Peer transport, replication framework, index update format, and builder coordination are unselected.
+**Current directions:** granthdb for owner storage; H3 for geographic indexing; Orama for search; Converse and XMPP for messaging. Peer transport, replication framework, index update format, and builder coordination are unselected.
 
 ## 15. Build
 
@@ -610,7 +639,7 @@ Consequences:
 
 Single-tool scripts invoke their CLIs directly; composed work runs through `build.js`.
 
-The spec, behavior, and browser tests cover only the shell pilot. Passing structural spec validation with zero Cucumber scenarios shows no beta feature coverage. Run checks that match the implemented behavior and the roadmap gate being completed.
+The spec, behavior, and browser tests cover only the shell. Passing structural spec validation with zero Cucumber scenarios does not establish behavior coverage. Run checks that match the implemented behavior.
 
 ## 16. File Structure
 
@@ -627,8 +656,6 @@ The spec, behavior, and browser tests cover only the shell pilot. Passing struct
 │   └── specs/default-page/spec.md
 ├── docs/
 │   ├── DESIGN.md
-│   ├── ROADMAP.md
-│   ├── Speed_Sprint_Detailed.md
 │   └── archived/
 │       └── locality-diagram.png
 ├── src/
