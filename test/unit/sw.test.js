@@ -44,7 +44,7 @@ describe("service worker", () => {
 
     globalThis.self = { __WB_MANIFEST: manifest };
 
-    await import(`../src/sw.js?test=${Date.now()}`);
+    await import(`../../src/sw.js?test=${Date.now()}`);
 
     expect(precacheAndRoute).toHaveBeenCalledTimes(1);
     expect(precacheAndRoute).toHaveBeenCalledWith(manifest, {

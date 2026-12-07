@@ -1,5 +1,5 @@
 export default {
-  paths: ["features/**/*.feature"],
-  import: ["features/steps/**/*.js"],
+  paths: ["test/features/**/*.feature"],
+  import: ["test/features/steps/**/*.js"],
   strict: true,
 };

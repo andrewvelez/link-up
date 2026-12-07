@@ -21,12 +21,14 @@ bunx --no-install playwright install chromium
 
 | Command | Description |
 | --- | --- |
-| `bun run unit` | Run the Bun test suite. |
-| `bun run bdd` | Run Cucumber behavior tests. |
-| `bun run spec` | Validate OpenSpec specifications. |
+| `bun run unit` | Run Bun unit tests in `test/unit/`. |
+| `bun run bdd` | Run Cucumber behavior tests in `test/features/`. |
+| `bun run spec` | Validate OpenSpec specifications in `test/openspec/`. |
 | `bun run build` | Clean and build the application. |
-| `bun run acceptance` | Build and run Playwright browser tests. |
+| `bun run acceptance` | Build and run Playwright browser tests in `test/acceptance/`. |
 | `bun run clean` | Remove `dist/`. |
+
+For other OpenSpec CLI commands, use `test/` as the working directory.
 
 ## Current implementation status
 

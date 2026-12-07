@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const projectDirectory = dirname(dirname(fileURLToPath(import.meta.url)));
+const projectDirectory = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const fixtureDirectories = [];
 
 function createFixture() {
@@ -38,7 +38,8 @@ function createFixture() {
     "dir",
   );
   fixtureDirectories.push(fixtureDirectory);
-  writeFileSync(join(fixtureDirectory, "regression.test.js"), `
+  mkdirSync(join(fixtureDirectory, "test", "unit"), { recursive: true });
+  writeFileSync(join(fixtureDirectory, "test", "unit", "regression.test.js"), `
 import { expect, test } from "bun:test";
 
 test("build does not run this failing test", () => {
@@ -311,7 +312,7 @@ comment -->${expected.replace("<p>", "<!-- Inside body --><p>")}`;
 
   test("the unit script sets the test environment even when NODE_ENV is inherited", () => {
     const fixtureDirectory = createFixture();
-    writeFileSync(join(fixtureDirectory, "regression.test.js"), `
+    writeFileSync(join(fixtureDirectory, "test", "unit", "regression.test.js"), `
 import { expect, test } from "bun:test";
 
 test("unit environment", () => {

@@ -622,11 +622,11 @@ Consequences:
 
 | Command | Description |
 | --- | --- |
-| `bun run unit` | Run the Bun test suite |
-| `bun run bdd` | Run Cucumber behavior tests |
-| `bun run spec` | Validate OpenSpec specifications |
+| `bun run unit` | Run Bun unit tests in `test/unit/` |
+| `bun run bdd` | Run Cucumber behavior tests in `test/features/` |
+| `bun run spec` | Validate OpenSpec specifications in `test/openspec/` |
 | `bun run build` | Clean and build the application (runs no tests) |
-| `bun run acceptance` | Build, then run Playwright browser tests |
+| `bun run acceptance` | Build, then run Playwright browser tests in `test/acceptance/` |
 | `bun run clean` | Remove `dist/` |
 
 `build.js` performs these steps:
@@ -651,9 +651,6 @@ The spec, behavior, and browser tests cover only the shell. Passing structural s
 ├── playwright.config.js
 ├── jsconfig.json
 ├── package.json
-├── openspec/
-│   ├── config.yaml
-│   └── specs/default-page/spec.md
 ├── docs/
 │   ├── DESIGN.md
 │   └── archived/
@@ -671,10 +668,15 @@ The spec, behavior, and browser tests cover only the shell. Passing structural s
 │   ├── server.js
 │   └── sw.js
 ├── test/
+│   ├── openspec/
+│   │   ├── config.yaml
+│   │   └── specs/default-page/spec.md
+│   ├── features/             Cucumber scenarios and steps
 │   ├── acceptance/default-page.acceptance.js
-│   ├── app.test.js
-│   ├── build.test.js
-│   └── sw.test.js
+│   └── unit/
+│       ├── app.test.js
+│       ├── build.test.js
+│       └── sw.test.js
 └── dist/                     generated
     ├── external/             htmx.min.js, open-props.min.css
     └── link-up               VPS deployment executable

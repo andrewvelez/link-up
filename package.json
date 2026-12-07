@@ -6,9 +6,9 @@
   "author": "Andrew Velez <andrewvelez@outlook.com>",
   "type": "module",
   "scripts": {
-    "unit": "NODE_ENV=test bun test --env-file=.env.test",
+    "unit": "NODE_ENV=test bun test --env-file=.env.test ./test/unit",
     "bdd": "cucumber-js",
-    "spec": "openspec validate --all --strict --no-interactive",
+    "spec": "cd test && openspec validate --all --strict --no-interactive",
     "build": "bun build.js build",
     "acceptance": "bun build.js acceptance",
     "clean": "bun build.js clean"
