@@ -8,7 +8,7 @@
 - Code shouldn't be changed to make a test work, but code may be refactored in hindsight if necessary.
 - This project is JavaScript with no TypeScript; JSDoc annotations are allowed only with JavaScript types.
 - Nothing that you've stated as "minimal" so far as been minimal so when you think you created the minimal necessary change, check again.
-- Do not ignore these AGENT requirements.  You will acknowledge you read and understand them by adding a singleton character at the beginning of every response, the notdef (tofu) character.  Failure to add this character will indicate that you are ignoring these requirements and that chat will be deleted.
+- Do not ignore these AGENT requirements.  You will acknowledge you read and understand them by adding a singleton at the beginning of every response.  The singleton is '§'.  Failure to add this will indicate that you are ignoring these requirements and that chat will be deleted.
 
 ## Code Style
 

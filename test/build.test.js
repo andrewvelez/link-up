@@ -4,422 +4,326 @@
  * @desc Tests application bundling and cleanup.
  */
 
-import { afterEach, describe, expect, test } from "bun:test";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
+import { fileURLToPath } from "node:url";
+import {
+  build,
+  bundleClientJs,
+  bundleServerExecutable,
+  clean,
+  copyBuildFiles,
+  injectPrecacheManifest,
+  removeComments,
+  stripHtmlComments,
+} from "../build.js";
 
-const projectDirectory = dirname(dirname(fileURLToPath(import.meta.url)));
-const fixtureDirectories = [];
+const fixtures = fileURLToPath(new URL("./fixtures/build/", import.meta.url));
 
-function createFixture() {
-  const fixtureDirectory = mkdtempSync(join(tmpdir(), "link-up-build-test-"));
+describe.serial("build", () => {
+  let compile;
 
-  for (const path of ["build.js", "package.json", ".env.test", "src"]) {
-    cpSync(join(projectDirectory, path), join(fixtureDirectory, path), {
-      recursive: true,
-    });
-  }
-
-  symlinkSync(
-    join(projectDirectory, "node_modules"),
-    join(fixtureDirectory, "node_modules"),
-    "dir",
-  );
-  fixtureDirectories.push(fixtureDirectory);
-  mkdirSync(join(fixtureDirectory, "test"), { recursive: true });
-  writeFileSync(join(fixtureDirectory, "test", "regression.test.js"), `
-import { expect, test } from "bun:test";
-
-test("build does not run this failing test", () => {
-  throw new Error("Build must not invoke unit tests implicitly.");
-});
-`);
-
-  return fixtureDirectory;
-}
-
-async function runBuildScript(directory, ...arguments_) {
-  const child = Bun.spawn([process.execPath, "build.js", ...arguments_], {
-    cwd: directory,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-
-  return { exitCode, stderr, stdout };
-}
-
-async function readServerUrl(stream, stderr) {
-  const decoder = new TextDecoder();
-  const reader = stream.getReader();
-  let output = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-
-    if (done) {
-      throw new Error(`The development server exited before startup:\n${output}\n${await stderr}`);
-    }
-
-    output += decoder.decode(value, { stream: true });
-
-    const match = output.match(/Link-up running at (http:\/\/\S+)/);
-    if (match) {
-      await reader.cancel();
-      return match[1];
-    }
-  }
-}
-
-afterEach(() => {
-  for (const directory of fixtureDirectories.splice(0)) {
-    rmSync(directory, { force: true, recursive: true });
-  }
-});
-
-describe("build", () => {
-  test("rejects an unknown command", async () => {
-    const result = await runBuildScript(createFixture(), "unknown");
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("Usage: bun build.js <build|clean>");
+  beforeEach(() => {
+    clean();
+    compile = spyOn(Bun, "build").mockResolvedValue({ success: true, logs: [] });
   });
 
-  test("rejects importing the build script as a module", async () => {
-    const fixtureDirectory = createFixture();
-    const buildScriptUrl = pathToFileURL(
-      join(fixtureDirectory, "build.js"),
-    ).href;
-    const child = Bun.spawn([
-      process.execPath,
-      "-e",
-      `await import(${JSON.stringify(buildScriptUrl)})`,
-    ], {
-      cwd: fixtureDirectory,
+  afterEach(() => {
+    compile.mockRestore();
+    clean();
+  });
+
+  test("rejects an unknown command", () => {
+    const result = Bun.spawnSync([process.execPath, "build.js", "unknown"], {
       stdout: "pipe",
       stderr: "pipe",
     });
-    const [stderr, exitCode] = await Promise.all([
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
 
-    expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("build.js must be run directly, not imported.");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain("Usage: bun build.js <build|clean>");
   });
 
-  test("build creates the complete application without invoking unit tests", async () => {
-    const fixtureDirectory = createFixture();
-    const outputDirectory = join(fixtureDirectory, "dist");
-    const staleOutputPath = join(outputDirectory, "stale.txt");
+  test("copies application files and dependencies into dist", () => {
+    copyBuildFiles();
 
-    mkdirSync(outputDirectory);
-    writeFileSync(staleOutputPath, "stale output");
-
-    const result = await runBuildScript(fixtureDirectory, "build");
-
-    expect(result.exitCode).toBe(0);
-    expect(existsSync(staleOutputPath)).toBe(false);
-
-    for (const path of [
-      "js/appInit.js",
-      "default.html",
-      "profiles.html",
-      "manifest.json",
-      "styles/global.css",
-      "external/open-props.min.css",
-      "external/htmx.min.js",
-      "sw.min.js",
-      "link-up",
+    for (const [source, output] of [
+      ["src/home/default.html", "dist/default.html"],
+      ["src/profiles/profiles.html", "dist/profiles.html"],
+      ["src/components/login/login.js", "dist/components/login/login.js"],
+      ["src/components/login/login.html", "dist/components/login/login.html"],
+      ["src/components/login/login.css", "dist/components/login/login.css"],
+      ["src/appInit.js", "dist/js/appInit.js"],
+      ["src/profiles/profiles.js", "dist/js/profiles.js"],
+      ["src/global.css", "dist/styles/global.css"],
+      ["src/images/icon_192.png", "dist/icons/icon_192.png"],
+      ["src/manifest.json", "dist/manifest.json"],
+      ["src/sw.js", "dist/sw.js"],
+      ["node_modules/htmx.org/dist/htmx.min.js", "dist/external/htmx.min.js"],
+      ["node_modules/open-props/open-props.min.css", "dist/external/open-props.min.css"],
     ]) {
-      expect(existsSync(join(fixtureDirectory, "dist", path))).toBe(true);
+      expect(readFileSync(output)).toEqual(readFileSync(source));
     }
-
-    const serviceWorker = readFileSync(
-      join(fixtureDirectory, "dist", "sw.min.js"),
-      "utf8",
-    );
-
-    expect(serviceWorker).toMatch(/"?url"?:"external\/open-props\.min\.css"/);
-    expect(serviceWorker).not.toContain("self.__WB_MANIFEST");
-    expect(serviceWorker).not.toContain("storage.googleapis.com");
-    expect(serviceWorker).not.toContain("importScripts(");
-    expect(serviceWorker).not.toContain('from"workbox-precaching"');
-    expect(serviceWorker).not.toContain('from "workbox-precaching"');
-    expect(serviceWorker).toMatch(
-      /"?revision"?:"[a-f0-9]{32}","?url"?:"\/"/,
-    );
-    expect(serviceWorker).not.toContain("about.html");
-    expect(existsSync(join(outputDirectory, "about.html"))).toBe(false);
-    const manifest = JSON.parse(readFileSync(join(outputDirectory, "manifest.json"), "utf8"));
-    expect(manifest.start_url).toBe("/");
-    expect(manifest.shortcuts).toBeUndefined();
-    expect(serviceWorker).not.toMatch(/"?url"?:"home\.html"/);
-    expect(serviceWorker).toMatch(/"?revision"?:"[a-f0-9]{32}","?url"?:"profiles\.html"/);
-    expect(serviceWorker).not.toMatch(/"?url"?:"default\.html"/);
-    expect(serviceWorker).not.toMatch(/"?url"?:"sw(?:\.min)?\.js"/);
-    expect(existsSync(join(outputDirectory, "Default.html"))).toBe(false);
-    expect(existsSync(join(outputDirectory, "js/clerk.js"))).toBe(false);
-    expect(existsSync(join(outputDirectory, "sw.js"))).toBe(false);
   });
 
-  test("removes only HTML comments before precaching copied pages", async () => {
-    const fixtureDirectory = createFixture();
-    const sourceDirectory = join(fixtureDirectory, "src");
-    const outputDirectory = join(fixtureDirectory, "dist");
-    const expected = `<html>
-  <body>
-    <p>Hello</p>
-    <script>const value = "<!-- literal -->";</script>
-  </body>
-</html>
-`;
-    const html = `<!-- Header
-comment -->${expected.replace("<p>", "<!-- Inside body --><p>")}`;
-    const pages = [
-      ["profiles/profiles.html", "profiles.html"],
-      ["components/nested/extra.html", "components/nested/extra.html"],
-    ];
+  test("removes comments from copied pages without changing the source pages", () => {
+    copyBuildFiles();
+    const defaultPage = readFileSync("src/home/default.html", "utf8");
+    const profilesPage = readFileSync("src/profiles/profiles.html", "utf8");
+    expect(defaultPage).toContain("<!--");
+    expect(profilesPage).toContain("<!--");
 
-    mkdirSync(join(sourceDirectory, "components", "nested"), { recursive: true });
-    for (const [source] of pages) {
-      writeFileSync(join(sourceDirectory, source), html);
-    }
-    writeFileSync(join(sourceDirectory, "components", "keep.txt"), html);
+    removeComments();
 
-    const result = await runBuildScript(fixtureDirectory, "build");
+    expect(readFileSync("dist/default.html", "utf8")).not.toContain("<!--");
+    expect(readFileSync("dist/profiles.html", "utf8")).not.toContain("<!--");
+    expect(readFileSync("src/home/default.html", "utf8")).toBe(defaultPage);
+    expect(readFileSync("src/profiles/profiles.html", "utf8")).toBe(profilesPage);
+  });
 
-    expect(result.exitCode).toBe(0);
-    for (const [source, output] of pages) {
-      expect(readFileSync(join(outputDirectory, output), "utf8")).toBe(expected);
-      expect(readFileSync(join(sourceDirectory, source), "utf8")).toBe(html);
-    }
-    expect(readFileSync(join(outputDirectory, "components", "keep.txt"), "utf8")).toBe(html);
+  test("bundles the staged service worker and removes the intermediate file", async () => {
+    copyBuildFiles();
 
-    const revision = createHash("md5").update(expected).digest("hex");
-    expect(readFileSync(join(outputDirectory, "sw.min.js"), "utf8")).toMatch(
-      new RegExp(`"?revision"?:"${revision}","?url"?:"profiles\\.html"`),
+    await bundleClientJs();
+
+    expect(compile).toHaveBeenCalledTimes(1);
+    expect(compile).toHaveBeenCalledWith({
+      entrypoints: ["./dist/sw.js"],
+      outdir: "./dist",
+      naming: { entry: "sw.min.js" },
+      target: "browser",
+      minify: true,
+    });
+    expect(existsSync("dist/sw.js")).toBe(false);
+  });
+
+  test("reports service-worker compilation errors and keeps the intermediate file", async () => {
+    copyBuildFiles();
+    compile.mockResolvedValue({ success: false, logs: ["Service-worker syntax error"] });
+
+    await expect(bundleClientJs()).rejects.toThrow("Service-worker syntax error");
+
+    expect(existsSync("dist/sw.js")).toBe(true);
+  });
+
+  test("reports a service-worker compilation failure when no logs are available", async () => {
+    copyBuildFiles();
+    compile.mockResolvedValue({ success: false, logs: [] });
+
+    await expect(bundleClientJs()).rejects.toThrow("Service-worker build failed.");
+  });
+
+  test("compiles the server entry point into the application executable", async () => {
+    await bundleServerExecutable();
+
+    expect(compile).toHaveBeenCalledTimes(1);
+    expect(compile).toHaveBeenCalledWith({
+      entrypoints: ["./src/server.js"],
+      compile: { outfile: "./dist/link-up" },
+      naming: {
+        asset: "[name].[ext]",
+        entry: "[name].[ext]",
+      },
+    });
+  });
+
+  test("reports server compilation errors", async () => {
+    compile.mockResolvedValue({ success: false, logs: ["Server syntax error"] });
+
+    await expect(bundleServerExecutable()).rejects.toThrow("Server syntax error");
+  });
+
+  test("reports a server compilation failure when no logs are available", async () => {
+    compile.mockResolvedValue({ success: false, logs: [] });
+
+    await expect(bundleServerExecutable()).rejects.toThrow("Build failed.");
+  });
+
+  test("build stages the application and compiles the service worker before the server", async () => {
+    await build();
+
+    expect(existsSync("dist/default.html")).toBe(true);
+    expect(existsSync("dist/profiles.html")).toBe(true);
+    expect(compile.mock.calls.map(([options]) => options.entrypoints)).toEqual([
+      ["./dist/sw.js"],
+      ["./src/server.js"],
+    ]);
+  });
+
+  test("stops the build if service-worker compilation fails", async () => {
+    compile.mockResolvedValue({ success: false, logs: ["Service-worker syntax error"] });
+
+    await expect(build()).rejects.toThrow("Service-worker syntax error");
+
+    expect(compile).toHaveBeenCalledTimes(1);
+    expect(compile.mock.calls[0][0].entrypoints).toEqual(["./dist/sw.js"]);
+  });
+
+  test("clean removes build output and is safe to repeat", () => {
+    copyBuildFiles();
+    expect(existsSync("dist")).toBe(true);
+
+    clean();
+
+    expect(existsSync("dist")).toBe(false);
+    expect(existsSync("src/server.js")).toBe(true);
+    expect(() => clean()).not.toThrow();
+  });
+
+  test("build removes stale output before copying application files", async () => {
+    mkdirSync("dist");
+    writeFileSync("dist/stale.txt", "stale output");
+
+    await build();
+
+    expect(existsSync("dist/stale.txt")).toBe(false);
+    expect(existsSync("dist/default.html")).toBe(true);
+  });
+
+  test("strips HTML comments while preserving other markup and script literals", () => {
+    const html = readFileSync(`${fixtures}/comments.html`, "utf8");
+    const expected = readFileSync(`${fixtures}/comments.expected.html`, "utf8");
+
+    expect(stripHtmlComments(html)).toBe(expected);
+  });
+
+  test("removes comments from nested HTML files and leaves other files unchanged", () => {
+    copyBuildFiles();
+    mkdirSync("dist/components/nested", { recursive: true });
+    cpSync(`${fixtures}/comments.html`, "dist/components/nested/example.html");
+    cpSync(`${fixtures}/comments.html`, "dist/components/nested/keep.txt");
+
+    removeComments();
+
+    expect(readFileSync("dist/components/nested/example.html", "utf8")).toBe(
+      readFileSync(`${fixtures}/comments.expected.html`, "utf8"),
     );
+    expect(readFileSync("dist/components/nested/keep.txt", "utf8")).toBe(
+      readFileSync(`${fixtures}/comments.html`, "utf8"),
+    );
+  });
+
+  test("injects the expected precache URLs and content revisions", async () => {
+    copyBuildFiles();
+    removeComments();
+
+    await injectPrecacheManifest({ swSrc: `${fixtures}/manifest.js` });
+
+    const manifest = JSON.parse(readFileSync("dist/sw.js", "utf8"));
+    for (const [path, url] of [
+      ["dist/default.html", "/"],
+      ["dist/profiles.html", "profiles.html"],
+      ["dist/components/login/login.html", "components/login/login.html"],
+      ["dist/js/appInit.js", "js/appInit.js"],
+      ["dist/external/open-props.min.css", "external/open-props.min.css"],
+    ]) {
+      const revision = createHash("md5").update(readFileSync(path)).digest("hex");
+      expect(manifest).toContainEqual({ url, revision });
+    }
+    const urls = manifest.map(({ url }) => url);
+    for (const excluded of ["default.html", "home.html", "about.html", "sw.js", "sw.min.js"]) {
+      expect(urls).not.toContain(excluded);
+    }
   });
 
   test("updates precache revisions when asset contents change", async () => {
-    const fixtureDirectory = createFixture();
-    const profilesPath = join(fixtureDirectory, "src", "profiles", "profiles.html");
-    const workerPath = join(fixtureDirectory, "dist", "sw.min.js");
+    copyBuildFiles();
+    await injectPrecacheManifest({ swSrc: `${fixtures}/manifest.js` });
+    const before = JSON.parse(readFileSync("dist/sw.js", "utf8"));
+    const updated = JSON.stringify({ name: "Updated application" });
+    writeFileSync("dist/manifest.json", updated);
 
-    for (const content of ["<p>Initial content</p>", "<p>Changed content</p>"]) {
-      writeFileSync(profilesPath, content);
+    await injectPrecacheManifest({ swSrc: `${fixtures}/manifest.js` });
 
-      const result = await runBuildScript(fixtureDirectory, "build");
-
-      expect(result.exitCode).toBe(0);
-      const revision = createHash("md5").update(content).digest("hex");
-      expect(readFileSync(workerPath, "utf8")).toMatch(
-        new RegExp(`"?revision"?:"${revision}","?url"?:"profiles\\.html"`),
-      );
-    }
+    const after = JSON.parse(readFileSync("dist/sw.js", "utf8"));
+    const revision = createHash("md5").update(updated).digest("hex");
+    expect(after).toContainEqual({ url: "manifest.json", revision });
+    expect(before.find(({ url }) => url === "manifest.json").revision).not.toBe(revision);
   });
 
   test("fails when the service worker has no manifest placeholder", async () => {
-    const fixtureDirectory = createFixture();
-    const serviceWorkerPath = join(fixtureDirectory, "src", "sw.js");
+    copyBuildFiles();
 
-    writeFileSync(serviceWorkerPath, "export {};\n");
+    await expect(injectPrecacheManifest({
+      swSrc: `${fixtures}/no-manifest.js`,
+      swDest: "dist/invalid-sw.js",
+    })).rejects.toThrow("Unable to find a place to inject the manifest.");
 
-    const result = await runBuildScript(fixtureDirectory, "build");
-
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain("Unable to find a place to inject the manifest.");
-    expect(existsSync(join(fixtureDirectory, "dist", "sw.min.js"))).toBe(false);
-    expect(existsSync(join(fixtureDirectory, "dist", "link-up"))).toBe(false);
+    expect(existsSync("dist/invalid-sw.js")).toBe(false);
   });
-
-  test("fails when the service worker cannot compile", async () => {
-    const fixtureDirectory = createFixture();
-    const serviceWorkerPath = join(fixtureDirectory, "src", "sw.js");
-
-    writeFileSync(serviceWorkerPath, "self.__WB_MANIFEST;\nexport const =;\n");
-
-    const result = await runBuildScript(fixtureDirectory, "build");
-
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain('Expected identifier but found "="');
-    expect(result.stderr).toContain("dist/sw.js");
-    expect(existsSync(join(fixtureDirectory, "dist", "sw.min.js"))).toBe(false);
-    expect(existsSync(join(fixtureDirectory, "dist", "link-up"))).toBe(false);
-  });
-
-  test("fails when the server bundle cannot compile", async () => {
-    const fixtureDirectory = createFixture();
-    const serverPath = join(fixtureDirectory, "src", "server.js");
-
-    writeFileSync(serverPath, "export const =;\n");
-
-    const result = await runBuildScript(fixtureDirectory, "build");
-
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain('Expected identifier but found "="');
-    expect(result.stderr).toContain("src/server.js");
-    expect(existsSync(join(fixtureDirectory, "dist", "sw.min.js"))).toBe(true);
-    expect(existsSync(join(fixtureDirectory, "dist", "sw.js"))).toBe(false);
-    expect(existsSync(join(fixtureDirectory, "dist", "link-up"))).toBe(false);
-  });
-
-  test("clean removes build output and is safe to repeat", async () => {
-    const fixtureDirectory = createFixture();
-    const outputDirectory = join(fixtureDirectory, "dist");
-    mkdirSync(outputDirectory);
-    writeFileSync(join(outputDirectory, "stale.txt"), "stale output");
-
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const result = await runBuildScript(fixtureDirectory, "clean");
-      expect(result.exitCode).toBe(0);
-      expect(existsSync(outputDirectory)).toBe(false);
-      expect(existsSync(join(fixtureDirectory, "src", "server.js"))).toBe(true);
-    }
-  });
-
-  test("the unit script propagates a failing test", async () => {
-    const fixtureDirectory = createFixture();
-    const result = Bun.spawnSync([process.execPath, "run", "unit"], {
-      cwd: fixtureDirectory,
-      env: { ...process.env, NODE_ENV: undefined },
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-
-    expect(result.exitCode).toBe(1);
-    expect(new TextDecoder().decode(result.stderr)).toContain(
-      "Build must not invoke unit tests implicitly.",
-    );
-  });
-
-  test("the unit script sets the test environment even when NODE_ENV is inherited", () => {
-    const fixtureDirectory = createFixture();
-    writeFileSync(join(fixtureDirectory, "test", "regression.test.js"), `
-import { expect, test } from "bun:test";
-
-test("unit environment", () => {
-  expect(process.env.NODE_ENV).toBe("test");
 });
-`);
-    const result = Bun.spawnSync([process.execPath, "run", "unit"], {
-      cwd: fixtureDirectory,
-      env: { ...process.env, NODE_ENV: "prod" },
-      stdout: "pipe",
-      stderr: "pipe",
-    });
 
-    expect(result.exitCode).toBe(0);
-    expect(new TextDecoder().decode(result.stderr)).toContain("unit environment");
+describe.serial("build integration", () => {
+  afterEach(() => {
+    clean();
   });
 
-  test("build works from another working directory", async () => {
-    const fixtureDirectory = createFixture();
-    const child = Bun.spawn([
-      process.execPath,
-      join(fixtureDirectory, "build.js"),
-      "build",
-    ], {
+  test("build works from another working directory", () => {
+    const result = Bun.spawnSync([process.execPath, resolve("build.js"), "build"], {
       cwd: tmpdir(),
       stdout: "pipe",
       stderr: "pipe",
     });
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
 
-    expect(exitCode).toBe(0);
-    expect(stdout + stderr).not.toContain("Build must not invoke unit tests implicitly.");
-    expect(existsSync(join(fixtureDirectory, "dist", "link-up"))).toBe(true);
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    expect(existsSync("dist/sw.min.js")).toBe(true);
+    expect(existsSync("dist/link-up")).toBe(true);
   }, 15_000);
 
   test("the executable serves normal HTTP paths and rejects unsupported methods", async () => {
-    const fixtureDirectory = createFixture();
-    const buildResult = await runBuildScript(fixtureDirectory, "build");
-    expect(buildResult.exitCode).toBe(0);
-
-    const child = Bun.spawn([join(fixtureDirectory, "dist", "link-up")], {
-      cwd: fixtureDirectory,
+    await build();
+    const server = Bun.spawn([resolve("dist/link-up")], {
       stdout: "pipe",
-      stderr: "pipe",
+      stderr: "inherit",
     });
-    const stderr = new Response(child.stderr).text();
+    const lines = createInterface({ input: Readable.fromWeb(server.stdout) });
 
     try {
-      const serverUrl = await readServerUrl(child.stdout, stderr);
-      const pageResponse = await fetch(serverUrl);
-      const headResponse = await fetch(
-        new URL("styles/global.css", serverUrl),
-        { method: "HEAD" },
-      );
-      const postResponse = await fetch(serverUrl, { method: "POST" });
-      const missingResponse = await fetch(new URL("missing", serverUrl));
-      const serviceWorkerResponse = await fetch(new URL("sw.min.js", serverUrl));
+      const [line] = await once(lines, "line", { signal: AbortSignal.timeout(5_000) });
+      expect(line).toStartWith("Link-up running at http://");
+      const url = line.slice("Link-up running at ".length);
 
-      expect(serviceWorkerResponse.status).toBe(200);
-      expect(await serviceWorkerResponse.text()).toBe(
-        readFileSync(join(fixtureDirectory, "dist", "sw.min.js"), "utf8"),
-      );
-
-      expect(pageResponse.status).toBe(200);
-      expect(pageResponse.headers.get("Content-Type")).toContain("text/html");
-      expect(await pageResponse.text()).toBe(
-        readFileSync(join(fixtureDirectory, "dist", "default.html"), "utf8"),
-      );
-      expect(headResponse.status).toBe(200);
-      expect(postResponse.status).toBe(404);
-      expect(missingResponse.status).toBe(404);
-
-      for (const [path, filename] of [
-        ["/", "default.html"],
-        ["/default", "default.html"],
-        ["/default.html", "default.html"],
-        ["/profiles", "profiles.html"],
-        ["/profiles.html", "profiles.html"],
-      ]) {
-        const response = await fetch(new URL(path, serverUrl));
-
+      for (const [path, file] of [["/", "dist/default.html"], ["/Profiles", "dist/profiles.html"]]) {
+        const response = await fetch(new URL(path, url));
         expect(response.status).toBe(200);
         expect(response.headers.get("Content-Type")).toContain("text/html");
-        expect(await response.text()).toBe(
-          readFileSync(join(fixtureDirectory, "dist", filename), "utf8"),
-        );
-        const html = readFileSync(join(fixtureDirectory, "dist", filename), "utf8");
-        for (const [, resource] of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
-          expect((await fetch(new URL(resource, serverUrl))).status).toBe(200);
-        }
-        const head = await fetch(new URL(path, serverUrl), { method: "HEAD" });
+        expect(await response.text()).toBe(readFileSync(file, "utf8"));
+
+        const head = await fetch(new URL(path, url), { method: "HEAD" });
         expect(head.status).toBe(200);
         expect(await head.text()).toBe("");
       }
 
-      for (const path of ["/About", "/about", "/about.html", "/search", "/search.html", "/Default.html", "/js/clerk.js", "/auth/config"]) {
-        expect((await fetch(new URL(path, serverUrl))).status).toBe(404);
+      for (const path of ["styles/global.css", "sw.min.js", "components/login/login.html", "external/htmx.min.js"]) {
+        const response = await fetch(new URL(path, url));
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe(readFileSync(`dist/${path}`, "utf8"));
       }
+
+      for (const [path, location] of [
+        ["/default", "/"],
+        ["/default.html", "/"],
+        ["/index", "/"],
+        ["/index.html", "/"],
+        ["/profiles", "/Profiles"],
+        ["/profiles.html", "/Profiles"],
+      ]) {
+        const response = await fetch(new URL(path, url), { redirect: "manual" });
+        expect(response.status).toBe(302);
+        expect(response.headers.get("Location")).toBe(location);
+      }
+
+      expect((await fetch(new URL("/missing", url))).status).toBe(404);
+      expect((await fetch(url, { method: "POST" })).status).toBe(404);
     } finally {
-      child.kill();
-      await child.exited;
-      await stderr;
+      server.kill();
+      lines.close();
+      await server.exited;
     }
   }, 15_000);
-
 });

@@ -9,24 +9,36 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { injectManifest } from "workbox-build";
 
 /**
+ * @description Injects the precache manifest into the service worker.
+ * @returns {Promise} Resolves with the manifest injection result.
+ */
+async function injectPrecacheManifest({
+  globDirectory = "./dist",
+  swSrc = "./src/sw.js",
+  swDest = "./dist/sw.js",
+} = {}) {
+  const result = await injectManifest({
+    globDirectory,
+    globPatterns: ["**/*.{html,js,json,css,svg,png}"],
+    modifyURLPrefix: { "default.html": "/" },
+    swSrc,
+    swDest,
+  });
+
+  if (result.warnings.length > 0) {
+    console.warn("Warnings encountered while injecting the manifest:", result.warnings.join("\n"));
+  }
+
+  return result;
+}
+
+/**
  * @description Injects the precache manifest and bundles the client service worker.
  * @returns {Promise} Resolves after the client bundle succeeds.
  * @throws {Error} If manifest injection or client bundling fails.
  */
 async function bundleClientJs() {
-
-  /** @type {Object} Workbox result containing a warnings array. */
-  const { warnings } = await injectManifest({
-    globDirectory: "./dist",
-    globPatterns: ["**/*.{html,js,json,css,svg,png}"],
-    modifyURLPrefix: { "default.html": "/" },
-    swSrc: "./src/sw.js",
-    swDest: "./dist/sw.js",
-  });
-
-  if (warnings.length > 0) {
-    console.warn("Warnings encountered while injecting the manifest:", warnings.join("\n"));
-  }
+  await injectPrecacheManifest();
 
   /** @type {Object} Bun compilation result containing success and logs properties. */
   const result = await Bun.build({
@@ -91,19 +103,26 @@ function copyBuildFiles() {
 }
 
 /**
- * @description Removes HTML comments from copied build pages.
+ * @description Removes HTML comments from a string.
+ * @param {string} html The HTML to transform.
+ * @returns {string} The HTML with comments removed.
  */
-function removeComments() {
-  const rewriter = new HTMLRewriter().onDocument({
+function stripHtmlComments(html) {
+  return new HTMLRewriter().onDocument({
     comments(comment) {
       comment.remove();
     },
-  });
+  }).transform(html);
+}
 
+/**
+ * @description Removes HTML comments from copied build pages.
+ */
+function removeComments() {
   for (const file of new Bun.Glob("**/*.html").scanSync("./dist")) {
     const path = `./dist/${file}`;
     const html = readFileSync(path, "utf8");
-    writeFileSync(path, rewriter.transform(html));
+    writeFileSync(path, stripHtmlComments(html));
   }
 }
 
@@ -145,6 +164,6 @@ async function main() {
  */
 if (import.meta.main) {
   await main();
-} else {
-  throw new Error("build.js must be run directly, not imported.");
 }
+
+export { build, bundleClientJs, bundleServerExecutable, clean, copyBuildFiles, injectPrecacheManifest, removeComments, stripHtmlComments };

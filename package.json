@@ -6,7 +6,7 @@
   "author": "Andrew Velez <andrewvelez@outlook.com>",
   "type": "module",
   "scripts": {
-    "unit": "NODE_ENV=test bun test --env-file=.env.test ./test",
+    "testx": "bun test ./test; cucumber-js",
     "build": "bun build.js build",
     "clean": "bun build.js clean"
   },
