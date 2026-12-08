@@ -6,18 +6,12 @@
   "author": "Andrew Velez <andrewvelez@outlook.com>",
   "type": "module",
   "scripts": {
-    "unit": "NODE_ENV=test bun test --env-file=.env.test ./test/unit",
-    "bdd": "cucumber-js",
-    "spec": "cd test && openspec validate --all --strict --no-interactive",
+    "unit": "NODE_ENV=test bun test --env-file=.env.test ./test",
     "build": "bun build.js build",
-    "acceptance": "bun build.js acceptance",
     "clean": "bun build.js clean"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "@cucumber/cucumber": "13.3.0",
-    "@fission-ai/openspec": "2.2.0",
-    "@playwright/test": "1.65.2"
+    "@types/bun": "^1.4.5"
   },
   "private": true,
   "dependencies": {

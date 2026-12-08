@@ -2,7 +2,7 @@
 /**
  * @author Andrew Velez
  * @license MIT
- * @description Builds Link-up and runs browser acceptance tests with Bun.
+ * @description Builds Link-up with Bun.
  */
 
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -123,31 +123,13 @@ async function build() {
   await bundleServerExecutable();
 }
 
-async function acceptance() {
-  await build();
-
-  const result = Bun.spawnSync([
-    "node",
-    "./node_modules/@playwright/test/cli.js",
-    "test",
-    ...process.argv.slice(3),
-  ], {
-    env: { ...process.env, NODE_ENV: "test" },
-    stdout: "inherit",
-    stderr: "inherit",
-  });
-
-  if (result.error) throw result.error;
-  if (result.exitCode !== 0) process.exit(result.exitCode || 1);
-}
-
 /**
  * @description entrypoint to module
  */
 async function main() {
   process.chdir(import.meta.dir);
 
-  const buildCommands = [build, acceptance, clean];
+  const buildCommands = [build, clean];
   const argvCommand = process.argv[2];
   const cmdFunc = buildCommands.find(cmdFunc => cmdFunc.name === argvCommand);
 

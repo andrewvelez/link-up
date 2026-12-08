@@ -8,27 +8,20 @@ stages browser assets, and compiles the VPS-deployable application host.
 ## Prerequisites
 
 - Bun 1.4.5 or newer.
-- Node.js 24 LTS for the development-tool CLIs.
 
 ## Install dependencies
 
 ```bash
 bun install --frozen-lockfile
-bunx --no-install playwright install chromium
 ```
 
 ## Project commands
 
 | Command | Description |
 | --- | --- |
-| `bun run unit` | Run Bun unit tests in `test/unit/`. |
-| `bun run bdd` | Run Cucumber behavior tests in `test/features/`. |
-| `bun run spec` | Validate OpenSpec specifications in `test/openspec/`. |
+| `bun run unit` | Run Bun unit tests in `test/`. |
 | `bun run build` | Clean and build the application. |
-| `bun run acceptance` | Build and run Playwright browser tests in `test/acceptance/`. |
 | `bun run clean` | Remove `dist/`. |
-
-For other OpenSpec CLI commands, use `test/` as the working directory.
 
 ## Current implementation status
 

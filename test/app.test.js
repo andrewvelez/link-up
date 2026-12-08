@@ -71,7 +71,7 @@ async function loadApp({
   globalThis.window = window;
   globalThis.navigator = navigator;
 
-  const app = await import(`../../src/appInit.js?test=${importNumber++}`);
+  const app = await import(`../src/appInit.js?test=${importNumber++}`);
 
   return {
     shareButton,

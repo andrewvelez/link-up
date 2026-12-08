@@ -1,7 +1,7 @@
 /**
  * @author Andrew Velez 2026
  * @license SPDX-License-Identifier: MIT
- * @desc Tests application bundling, cleanup, and acceptance orchestration.
+ * @desc Tests application bundling and cleanup.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const projectDirectory = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+const projectDirectory = dirname(dirname(fileURLToPath(import.meta.url)));
 const fixtureDirectories = [];
 
 function createFixture() {
@@ -38,8 +38,8 @@ function createFixture() {
     "dir",
   );
   fixtureDirectories.push(fixtureDirectory);
-  mkdirSync(join(fixtureDirectory, "test", "unit"), { recursive: true });
-  writeFileSync(join(fixtureDirectory, "test", "unit", "regression.test.js"), `
+  mkdirSync(join(fixtureDirectory, "test"), { recursive: true });
+  writeFileSync(join(fixtureDirectory, "test", "regression.test.js"), `
 import { expect, test } from "bun:test";
 
 test("build does not run this failing test", () => {
@@ -98,7 +98,7 @@ describe("build", () => {
     const result = await runBuildScript(createFixture(), "unknown");
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("Usage: bun build.js <build|acceptance|clean>");
+    expect(result.stderr).toContain("Usage: bun build.js <build|clean>");
   });
 
   test("rejects importing the build script as a module", async () => {
@@ -312,7 +312,7 @@ comment -->${expected.replace("<p>", "<!-- Inside body --><p>")}`;
 
   test("the unit script sets the test environment even when NODE_ENV is inherited", () => {
     const fixtureDirectory = createFixture();
-    writeFileSync(join(fixtureDirectory, "test", "unit", "regression.test.js"), `
+    writeFileSync(join(fixtureDirectory, "test", "regression.test.js"), `
 import { expect, test } from "bun:test";
 
 test("unit environment", () => {
@@ -328,47 +328,6 @@ test("unit environment", () => {
 
     expect(result.exitCode).toBe(0);
     expect(new TextDecoder().decode(result.stderr)).toContain("unit environment");
-  });
-
-  test("acceptance builds first and propagates a failing Playwright test", async () => {
-    const fixtureDirectory = createFixture();
-    mkdirSync(join(fixtureDirectory, "acceptance"));
-    writeFileSync(join(fixtureDirectory, "playwright.config.js"), `
-export default { testDir: "./acceptance", testMatch: "**/*.acceptance.js" };
-`);
-    writeFileSync(join(fixtureDirectory, "acceptance", "failure.acceptance.js"), `
-import { test, expect } from "@playwright/test";
-import { existsSync } from "node:fs";
-
-test("acceptance failure fixture", () => {
-  expect(existsSync("dist/link-up")).toBe(true);
-  throw new Error("Deliberate browser-runner failure.");
-});
-`);
-
-    const result = await runBuildScript(fixtureDirectory, "acceptance");
-
-    expect(result.exitCode).toBe(1);
-    expect(existsSync(join(fixtureDirectory, "dist", "link-up"))).toBe(true);
-    expect(result.stdout + result.stderr).toContain("Deliberate browser-runner failure.");
-    expect(result.stdout + result.stderr).not.toContain(
-      "Build must not invoke unit tests implicitly.",
-    );
-  }, 15_000);
-
-  test("acceptance stops before Playwright if bundling fails", async () => {
-    const fixtureDirectory = createFixture();
-    writeFileSync(join(fixtureDirectory, "src", "sw.js"), "export {};\n");
-    writeFileSync(join(fixtureDirectory, "playwright.config.js"),
-      'throw new Error("Playwright must not start after a build failure.");\n');
-
-    const result = await runBuildScript(fixtureDirectory, "acceptance");
-
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain("Unable to find a place to inject the manifest.");
-    expect(result.stdout + result.stderr).not.toContain(
-      "Playwright must not start after a build failure.",
-    );
   });
 
   test("build works from another working directory", async () => {

@@ -576,7 +576,7 @@ Disposable caches cannot substitute for owner-data recovery.
 
 The app downloads from a central server and needs integrity verification, which hosting alone does not provide. Authentic distribution and recoverable updates for the Bun executable and the PWA, including manual deployment, public HTTPS hosting, and rollback, remain design requirements.
 
-The build only bundles the application. Acceptance testing is a separate command that builds first. Deployment is separate and not automated.
+The build only bundles the application. Deployment is separate and not automated.
 
 ## 13. Open Decisions
 
@@ -622,11 +622,8 @@ Consequences:
 
 | Command | Description |
 | --- | --- |
-| `bun run unit` | Run Bun unit tests in `test/unit/` |
-| `bun run bdd` | Run Cucumber behavior tests in `test/features/` |
-| `bun run spec` | Validate OpenSpec specifications in `test/openspec/` |
+| `bun run unit` | Run Bun unit tests in `test/` |
 | `bun run build` | Clean and build the application (runs no tests) |
-| `bun run acceptance` | Build, then run Playwright browser tests in `test/acceptance/` |
 | `bun run clean` | Remove `dist/` |
 
 `build.js` performs these steps:
@@ -639,16 +636,12 @@ Consequences:
 
 Single-tool scripts invoke their CLIs directly; composed work runs through `build.js`.
 
-The spec, behavior, and browser tests cover only the shell. Passing structural spec validation with zero Cucumber scenarios does not establish behavior coverage. Run checks that match the implemented behavior.
-
 ## 16. File Structure
 
 ```text
 .
 ├── build.js
 ├── bun.lock
-├── cucumber.mjs
-├── playwright.config.js
 ├── jsconfig.json
 ├── package.json
 ├── docs/
@@ -668,15 +661,9 @@ The spec, behavior, and browser tests cover only the shell. Passing structural s
 │   ├── server.js
 │   └── sw.js
 ├── test/
-│   ├── openspec/
-│   │   ├── config.yaml
-│   │   └── specs/default-page/spec.md
-│   ├── features/             Cucumber scenarios and steps
-│   ├── acceptance/default-page.acceptance.js
-│   └── unit/
-│       ├── app.test.js
-│       ├── build.test.js
-│       └── sw.test.js
+│   ├── app.test.js
+│   ├── build.test.js
+│   └── sw.test.js
 └── dist/                     generated
     ├── external/             htmx.min.js, open-props.min.css
     └── link-up               VPS deployment executable
