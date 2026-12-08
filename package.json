@@ -1,12 +1,12 @@
 {
   "name": "link-up",
-  "version": "1.20261208",
+  "version": "0.1.0+20261208",
   "description": "A local-first Progressive Web App.",
   "license": "MIT",
   "author": "Andrew Velez <andrewvelez@outlook.com>",
   "type": "module",
   "scripts": {
-    "testx": "bun test ./test; cucumber-js",
+    "tests": "bun test ./test; cucumber-js",
     "build": "bun build.js build",
     "clean": "bun build.js clean"
   },

@@ -13,10 +13,10 @@ import { injectManifest } from "workbox-build";
  * @returns {Promise} Resolves with the manifest injection result.
  */
 async function injectPrecacheManifest({
-  globDirectory = "./dist",
-  swSrc = "./src/sw.js",
-  swDest = "./dist/sw.js",
-} = {}) {
+    globDirectory = "./dist",
+    swSrc = "./src/sw.js",
+    swDest = "./dist/sw.js",
+  } = {}) {
   const result = await injectManifest({
     globDirectory,
     globPatterns: ["**/*.{html,js,json,css,svg,png}"],
@@ -134,12 +134,30 @@ function clean() {
   rmSync("./dist", { recursive: true, force: true });
 }
 
+/**
+ * @description Updates package.json with the build date and incremented build number.
+ */
+function updateBuildVersion() {
+  const packageJson = JSON.parse(readFileSync("./package.json", "utf8"));
+  const [version, metadata] = packageJson.version.split("+");
+  const date = new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).replaceAll("-", "");
+
+  packageJson.version = `${version}+${date}`;
+  writeFileSync("./package.json", `${JSON.stringify(packageJson, null, 2)}\n`);
+}
+
 async function build() {
   clean();
   copyBuildFiles();
   removeComments();
   await bundleClientJs();
   await bundleServerExecutable();
+  updateBuildVersion();
 }
 
 /**
