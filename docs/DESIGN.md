@@ -1,14 +1,12 @@
-# Link-up Design
-
-Updated: December 5, 2026
+# Design & Architecture for Link-Up
 
 ## 1. Overview
 
-Link-up is a local-first, mobile-first Progressive Web App (PWA) that helps people discover nearby profiles and message them privately, primarily in the gay dating space. It runs in any modern browser, on desktop or mobile, and installs where supported.
+Link-up is a local-first, mobile-first Progressive Web App (PWA) that helps people discover nearby profiles and message them privately, primarily in the gay dating space. It runs in any modern browser, on desktop or mobile, and installs where supported. It operates within the browser security model and must account for platform differences.
 
 **Principles**
 
-- **Local authority.** Business logic runs on the device. The device holds the definitive copy of user-owned data, encrypted.
+- **Local authority.** Business logic runs on the device. The user controls the definitive copy of user-owned data, including profiles and images, encrypted on the device. Replication for sharing or search never displaces that copy.
 - **Privacy by default.** Private data stays private unless its owner permits sharing.
 - **Free communication.** Messaging costs users nothing always, in the spirit of the [Zen of Reticulum](https://reticulum.network/zenofreticulum.html).
 - **$0 initial operating cost.** Ongoing costs must be small enough for limited ad revenue to cover. Ad delivery is outside the current design scope. Servers for distribution, connections, relays, and permitted backup are acceptable if they preserve local authority.
@@ -38,9 +36,35 @@ The H3 and Dexie packages are installed but unused. granthdb, Orama, and Convers
 
 The SHELL-001 spec covers only default-page loading and login visibility.
 
+### Browser initialization
+
+`src/appInit.js` is the shared entry point for Default and Profiles. It enables the share button where the Web Share API is supported, and registers `./sw.min.js` on window `load` where service workers are supported. Default loads the login component from `src/components/login/login.js`. Profiles loads `src/profiles/profiles.js` for Map/Grid switching and column selection.
+
+```text
+Page loads → shared listeners configured → window load → service-worker registration
+```
+
+### Page flow
+
+```text
+Entry (/) → Default (login component) → Explore → Profiles (Map and Grid) → Sign in → Default
+```
+
+The manifest's single start URL, `/`, serves Default. The login component is a placeholder; authentication and post-sign-in navigation are unimplemented.
+
 ## 3. Profiles and Data
 
 Users create and edit profiles stored on their device, choose what to share, and view profiles shared with them. The profile text fields are a display name and bio; further fields are undecided. The photo proposal allows one encrypted photo, kept separate from any version approved for discovery. Text search and publication do not require photos.
+
+### Local storage
+
+For local data, we use [granthdb](https://granthlabs.github.io/) on SQLite/WASM, with OPFS persistence and an IndexedDB fallback. Other application data is also stored locally first and synchronized with a backend unless shipped as static data.
+
+```text
+Link-up PWA ↔ granthdb ↔ SQLite/WASM ↔ OPFS (IndexedDB fallback)
+```
+
+Explain unavailable storage or keys and supply supported recovery procedures. Disposable caches cannot substitute for owner-data recovery.
 
 ### Publication
 
@@ -215,7 +239,7 @@ A **document** holds the fields supplied to the engine. An **inverted index** ma
 
 ### Storage boundaries
 
-granthdb holds encrypted owner records. Orama's index is derived and rebuildable from stored summaries. Persisted owner-derived summaries and search artifacts are encrypted; authorized queries may use decrypted data in memory.
+granthdb holds encrypted owner records. Orama's index is derived and rebuildable from stored summaries. Persisted owner-derived summaries and search artifacts are encrypted; authorized queries may use decrypted data in memory. Profile data is stored in Orama with a backup in R2.
 
 For regional discovery, Orama may retain permitted shared summaries and snapshots without a duplicate database, unless a specific storage need arises. Keeping documents in memory does not survive a reload, and persisting an engine does not provide distribution or backup.
 
@@ -337,7 +361,28 @@ The app needs network access for all functionality. "Local-first" refers to data
 
 The proposed overlay shades the current page, blocks interaction, and states "The app is offline." The page stays in place beneath it. Brief interruptions (a ten-second drop, for example) should not trigger it. It disappears when connectivity returns. The policy applies at startup and after connection loss. Timing and criteria are open; ten seconds is an example, not a threshold. An unreachable profile owner is a separate condition. The overlay is unimplemented.
 
+Reconnection must restore publication, discovery, and conversations while preserving owner data.
+
+### Service worker
+
+The build injects Workbox's asset manifest into the worker and bundles it as `dist/sw.min.js`. The worker calls `precacheAndRoute(self.__WB_MANIFEST, { directoryIndex: "" })`.
+
+- The build maps `default.html` to `/` in the manifest.
+- Navigation to `/`, `/default`, and `/default.html` uses a network-only route, falling back to the precached `/`.
+- Other precached requests use cache-first, falling back to the network if an entry is missing.
+- All other requests use the network.
+- On install, Workbox downloads new or changed resources and reuses unchanged ones. On activation, it removes entries absent from the current manifest.
+
+```text
+First visit → install and precache → activate → controlled page requests
+Changed build → new worker installs → activates when the browser allows
+```
+
+The first visit loads over the network while the worker installs. Afterward, controlled pages load cached resources, and the entry page tries the network first. Cached resources let the interface load during an outage; the connectivity policy restricts interaction.
+
 ## 8. Networking
+
+Peer-to-peer exchange is preferred where practical. Remote services may provide signaling, relays, discovery, synchronization, and notification delivery. They may replicate data but never become its authoritative home.
 
 No peer transport or P2P database is chosen. The assessments below are from October 30 documentation and source review, not integration tests. Capabilities, licenses, and browser limits need validation for the intended use.
 
@@ -365,6 +410,10 @@ Sources: [libp2p](https://docs.libp2p.io/guides/webrtc-browser-connectivity/), [
 
 ### Connection layer
 
+```text
+Link-up peer ↔ js-libp2p WebRTC using STUN/TURN ↔ Link-up peer
+```
+
 The layer must support automatic connection, signaling and NAT traversal, relays when direct links fail, bounded reconnects, and automatic regional entry. Configured, authenticated peers and automatic regional discovery are design options. The loopback-only Bun host provides neither public hosting nor TLS.
 
 Direct versus relay-only connection is a privacy and cost choice, because direct links expose peer IP addresses. Network identities bind to authenticated local accounts, and requests need authorization before data exchange. Infrastructure limits must fit the cost constraint.
@@ -382,6 +431,8 @@ Users exchange private one-to-one text and keep encrypted history locally. [Conv
 - Account-bound messaging identity.
 - End-to-end encryption. Transport encryption alone does not make content private.
 - Persistence in granthdb.
+
+Chat history blobs can be stored in Cloudflare R2 to preserve messages when both participants clear their browser history.
 
 The messaging design uses eventual consistency.
 
@@ -468,19 +519,7 @@ Raft, Paxos, and Byzantine fault-tolerant consensus. Browser peers are too inter
 | Device linking, identity recovery | Outside current scope |
 | Ad delivery and measurement | Outside current scope |
 
-## 12. Architecture
-
-### Local authority
-
-Link-up is strictly local-first. Business logic runs locally, and the user controls authoritative data. User-owned data, including profiles and images, has its definitive copy encrypted on the device. It may be replicated elsewhere for sharing or search without displacing that copy. Other application data is also stored locally first and synchronized with a backend unless shipped as static data.
-
-### Runtime
-
-Link-up runs in supported browsers and as an installed PWA, within the browser security model, and must account for platform differences.
-
-Peer-to-peer exchange is preferred where practical. Remote services may provide signaling, relays, discovery, synchronization, and notification delivery. They may replicate data but never become its authoritative home.
-
-Bun provides build tooling and the executable host. The host embeds the completed PWA assets and serves them over HTTP.
+## 12. Build and Project Structure
 
 ### Code organization
 
@@ -497,128 +536,7 @@ Bun provides build tooling and the executable host. The host embeds the complete
 | Shared processing | Initialization, browser events, service-worker hooks | Middleware: authentication, validation, logging |
 | UI and data | Render the interface, manage local state, keep authoritative data | Serve assets, provide supporting network capabilities |
 
-### Local storage
-
-Local data uses [granthdb](https://granthlabs.github.io/) on SQLite/WASM, with OPFS persistence and an IndexedDB fallback. Neither granthdb nor Orama is installed. Installed Dexie is not an implemented persistence layer and does not replace this proposal.
-
-```text
-Link-up PWA ↔ granthdb ↔ SQLite/WASM ↔ OPFS (IndexedDB fallback)
-```
-
-Rules:
-
-- Use versioned, account-scoped records and encryption keys.
-- Define the unlock and key lifecycle, account isolation, and clear failures, with no plaintext fallback.
-- Migrations and failed writes must preserve recoverable data. Give honest guidance on browser eviction and unavailable keys.
-- User-controlled export and local deletion or withdrawal are distinct operations.
-- How Converse's message persistence integrates with application storage is open.
-
-granthdb's SQLite/WASM, OPFS, and fallback path, basic Orama text search, geographic search, and shared-index compatibility remain unvalidated.
-
-### Peer connection boundary
-
-```text
-Link-up peer ↔ untrusted network and signaling/relay infrastructure ↔ Link-up peer
-```
-
-The transport is unselected. Direct-connection privacy and any relay-only requirement remain open.
-
-### Hosting and packaging
-
-The deployment artifact is `dist/link-up`, a full-stack executable for VPS deployment. It embeds the PWA assets and serves them over local HTTP routes. It currently listens on `127.0.0.1` on an OS-assigned port (`port: 0`) and logs the URL at startup. Public proxy and TLS arrangements are unresolved.
-
-All shipped source lives under `src/`. The build copies browser assets into `dist/` and stages third-party assets from `node_modules/` into `dist/external/`, preserving asset URLs. `dist/` is generated and never edited directly.
-
-### Browser initialization
-
-`src/appInit.js` is the shared entry point for Default and Profiles. It enables the share button where the Web Share API is supported, and registers `./sw.min.js` on window `load` where service workers are supported. Default loads the login component from `src/components/login/login.js`. Profiles loads `src/profiles/profiles.js` for Map/Grid switching and column selection.
-
-```text
-Page loads → shared listeners configured → window load → service-worker registration
-```
-
-### Service worker
-
-The build injects Workbox's asset manifest into the worker and bundles it as `dist/sw.min.js`. The worker calls `precacheAndRoute(self.__WB_MANIFEST, { directoryIndex: "" })`.
-
-- The build maps `default.html` to `/` in the manifest.
-- Navigation to `/`, `/default`, and `/default.html` uses a network-only route, falling back to the precached `/`.
-- Other precached requests use cache-first, falling back to the network if an entry is missing.
-- All other requests use the network.
-- On install, Workbox downloads new or changed resources and reuses unchanged ones. On activation, it removes entries absent from the current manifest.
-
-```text
-First visit → install and precache → activate → controlled page requests
-Changed build → new worker installs → activates when the browser allows
-```
-
-The first visit loads over the network while the worker installs. Afterward, controlled pages load cached resources, and the entry page tries the network first. Cached resources let the interface load during an outage; the connectivity policy restricts interaction.
-
-**Versioning.** The `version` in `package.json` is the authoritative version, formatted `MAJOR_VERSION.YYYYMMDD`. GitHub Actions updates the date after branch pushes, using the push date in `America/New_York`. The major number changes by hand. Workbox manages cache identity through generated asset revisions.
-
-### Page flow
-
-```text
-Entry (/) → Default (login component) → Explore → Profiles (Map and Grid) → Sign in → Default
-```
-
-The manifest's single start URL, `/`, serves Default. The login component is a placeholder; authentication and post-sign-in navigation are unimplemented.
-
-### Recovery
-
-- **Updates:** coordinate application updates with stored-data and index compatibility, leaving recoverable state after failed or interrupted updates.
-- **Reconnection:** restore publication, discovery, and conversations after reconnection, preserving owner data.
-- **Storage and keys:** explain unavailable storage or keys, and supply supported recovery procedures.
-
-Disposable caches cannot substitute for owner-data recovery.
-
-### Distribution
-
-The app downloads from a central server and needs integrity verification, which hosting alone does not provide. Authentic distribution and recoverable updates for the Bun executable and the PWA, including manual deployment, public HTTPS hosting, and rollback, remain design requirements.
-
-The build only bundles the application. Deployment is separate and not automated.
-
-## 13. Open Decisions
-
-| Area | Open decisions |
-| --- | --- |
-| Storage and text search | granthdb persistence and fallback; key lifecycle; matching and reload behavior; derived-index handling |
-| Accounts and access | Authentication; identity and key binding; network entry; unauthenticated viewing of real summaries |
-| Profile schema | Remaining fields; discovery and summary records; acknowledgements; expiry; withdrawal; deletion; version ordering |
-| Locality policy | Base H3 resolution; visible-user target; expansion rules; neighborhood and metro definitions; ambiguous mappings; shared precision |
-| Position updates | Jitter and movement thresholds; driving-speed adaptation; refresh interval; expiry window |
-| Geographic search | Radius; nearest-first ordering and tie-breaking; filters; coverage; privacy; phone costs |
-| Maps and reference data | Reference-data preparation; map rendering; tile supply within cost and provider terms |
-| Network and replication | libp2p validation; Peerbit versus RxDB and OrbitDB; regional scoping; reconnect convergence; owner retrieval; direct versus relay privacy |
-| Shared search artifacts | Orama snapshot loading and compatibility; segment merging; transfer, memory, and CPU budgets; whether deltas avoid re-indexing |
-| Builders and backups | Selection and verification; failover; update position; retention; deletion propagation; recovery; cost |
-| Messaging | Converse integration; end-to-end encryption; identities; persistence; delivery and retention; notifications |
-| Abuse controls | Blocking enforcement; input validation; moderation; resource limits |
-| Recovery and distribution | Overlay timing; migrations; update integrity; rollback; public hosting; key-failure guidance |
-
-Operating cost and device-resource needs remain unmeasured, including regional loading and updates on phones, builders, backups, signaling and relays, XMPP, and central distribution. The $0 initial operating cost constraint stands.
-
-## 14. Decision History
-
-Git history shows how the design evolved. Newer entries supersede broader earlier assumptions. Earlier sources are the network requirements and regional search discussion.
-
-| Date | Change |
-| --- | --- |
-| Oct 9–12, 2026 | Regional search reasoning and first engine comparisons. Examples fix no boundaries or pool sizes. |
-| Oct 30–31 | Network and library synthesis; minimum replication scope; client-side blocking. Library notes are dated assessments. |
-| Nov 16 | Separated local authority, browser and host duties, storage proposal, and untrusted peer boundary. |
-| Nov 22 | Separate encrypted owner records and summaries; city-level disclosure; authenticated private-feature access. |
-| Nov 24–Dec 1 | Default page moved into `src/`; Open Props replaced Milligram; separate build, spec, unit, behavior, and browser commands. |
-
-Consequences:
-
-- Complete profiles and master backups from early examples do not replace encrypted owner storage and permitted summaries.
-- Fine H3 indexing does not establish city-level disclosure.
-- Index deltas and builder pool sizes are not assumed capabilities. A fixed builder and full replacement snapshots are the baseline proposal.
-
-**Current directions:** granthdb for owner storage; H3 for geographic indexing; Orama for search; Converse and XMPP for messaging. Peer transport, replication framework, index update format, and builder coordination are unselected.
-
-## 15. Build
+### Build
 
 | Command | Description |
 | --- | --- |
@@ -636,35 +554,34 @@ Consequences:
 
 Single-tool scripts invoke their CLIs directly; composed work runs through `build.js`.
 
-## 16. File Structure
+### Hosting and distribution
+
+Bun provides build tooling and the executable host.
+
+The deployment artifact is `dist/link-up`, a full-stack executable for VPS deployment. It embeds the PWA assets and serves them over local HTTP routes. It currently listens on `127.0.0.1` on an OS-assigned port (`port: 0`) and logs the URL at startup. Public proxy and TLS arrangements are unresolved.
+
+All shipped source lives under `src/`. The build copies browser assets into `dist/` and stages third-party assets from `node_modules/` into `dist/external/`, preserving asset URLs. `dist/` is generated and never edited directly.
+
+**Versioning.** The `version` in `package.json` is the authoritative version, formatted `MAJOR_VERSION.YYYYMMDD`. GitHub Actions updates the date after branch pushes, using the push date in `America/New_York`. The major number changes by hand. Workbox manages cache identity through generated asset revisions.
+
+Coordinate application updates with stored-data and index compatibility, leaving recoverable state after failed or interrupted updates.
+
+The app downloads from a central server and needs integrity verification, which hosting alone does not provide. Authentic distribution and recoverable updates for the Bun executable and the PWA, including manual deployment, public HTTPS hosting, and rollback, remain design requirements.
+
+The build only bundles the application. Deployment is separate and not automated.
+
+### Main folders
 
 ```text
 .
-├── build.js
-├── bun.lock
-├── jsconfig.json
-├── package.json
 ├── docs/
-│   ├── DESIGN.md
 │   └── archived/
-│       └── locality-diagram.png
 ├── src/
 │   ├── components/
-│   │   └── login/            login.js, login.html, login.css
-│   ├── home/default.html
+│   ├── home/
 │   ├── images/
-│   ├── profiles/             profiles.html, profiles.js
-│   ├── appInit.js
-│   ├── global.css
-│   ├── manifest.json
-│   ├── routes.js
-│   ├── server.js
-│   └── sw.js
+│   └── profiles/
 ├── test/
-│   ├── app.test.js
-│   ├── build.test.js
-│   └── sw.test.js
 └── dist/                     generated
-    ├── external/             htmx.min.js, open-props.min.css
-    └── link-up               VPS deployment executable
+    └── external/             staged third-party assets
 ```

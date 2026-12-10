@@ -16,7 +16,9 @@
   },
   "private": true,
   "dependencies": {
-    "dexie": "^4.4.7",
+    "@orama/orama": "^3.1.18",
+    "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
+    "granthdb": "^0.2.12",
     "h3-js": "^4.5.0",
     "htmx.org": "4.0.0-beta6",
     "open-props": "^1.7.23",
