@@ -12,7 +12,7 @@ Link-up is a local-first, mobile-first Progressive Web App (PWA) that helps peop
 - **$0 initial operating cost.** Ongoing costs must be small enough for limited ad revenue to cover. Ad delivery is outside the current design scope. Servers for distribution, connections, relays, and permitted backup are acceptable if they preserve local authority.
 - **Network required.** All features need network access, including local search. Cached assets let the interface load during an outage, but the app does not work offline. See Connectivity (section 7).
 
-**Goal.** Match the functionality of Sniffies. The design covers geographic discovery, searchable profiles, and basic private messaging.
+**Goal.** Match the functionality of Sniffies/Grindr and remain free. The design covers geographic discovery, searchable profiles, and basic private messaging.
 
 ## 2. Scope and Status
 

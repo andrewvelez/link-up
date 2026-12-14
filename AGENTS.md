@@ -8,7 +8,7 @@
 - Suggest code that prioritizes correctness, readability and maintainability over conciseness and speed.
 - Code shouldn't be changed to make a test work, but code may be refactored in hindsight if necessary.
 - This project is JavaScript with no TypeScript; JSDoc annotations are allowed only with JavaScript types.
-- You will acknowledge you read and understand these agent requirements by adding a singleton at the beginning of every response.  The singleton is '§'.  Failure to add this will indicate that you did not read these requirements for every prompt/response.
+- You will acknowledge you read and understand these agent requirements by adding a singleton at the beginning of every response.  The singleton is '℟'.  Failure to add this will indicate that you did not read these requirements for every prompt/response.
 
 ## Code Style
 
