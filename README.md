@@ -8,6 +8,7 @@ stages browser assets, and compiles the VPS-deployable application host.
 ## Prerequisites
 
 - Bun 1.4.5 or newer.
+- Node.js 22, 24, or 26+ for Cucumber acceptance tests.
 
 ## Install dependencies
 
@@ -19,9 +20,14 @@ bun install --frozen-lockfile
 
 | Command | Description |
 | --- | --- |
-| `bun run test` | Run Bun unit tests in `test/`. |
-| `bun run build` | Clean and build the application. |
 | `bun run clean` | Remove `dist/`. |
+| `bun run build` | Clean `dist/`, build `dist/link-up`, and update the build date in `package.json`. |
+| `bun run test` | Build, then run the Bun tests in `test/`. |
+| `bun run acceptance` | Run `test`, then run Cucumber and write `logs/cucumber.html`. |
+| `bun run deploy` | Run `acceptance`, then exit with an error because deployment is unimplemented. |
+
+Each command stops at the first failure. The Cucumber scenarios are currently
+pending, so `acceptance` exits with a nonzero status.
 
 ## Current implementation status
 

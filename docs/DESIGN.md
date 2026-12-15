@@ -538,21 +538,24 @@ Raft, Paxos, and Byzantine fault-tolerant consensus. Browser peers are too inter
 
 ### Build
 
-| Command | Description |
-| --- | --- |
-| `bun run unit` | Run Bun unit tests in `test/` |
-| `bun run build` | Clean and build the application (runs no tests) |
-| `bun run clean` | Remove `dist/` |
+All five [project commands](../README.md#project-commands) use `build.js`.
+Each command runs the preceding stages in order and stops on failure.
 
-`build.js` performs these steps:
+```text
+clean → build → test → acceptance → deploy (unimplemented)
+```
+
+`bun run build` performs the following steps without running tests.
 
 1. Clean `dist/`.
 2. Stage pages, components, global assets, and third-party browser dependencies.
 3. Remove copied HTML comments.
 4. Inject the Workbox manifest and bundle `sw.min.js`.
 5. Compile the route-embedded host as `dist/link-up`.
+6. Update the build date in `package.json`.
 
-Single-tool scripts invoke their CLIs directly; composed work runs through `build.js`.
+`test` runs `bun test ./test` after the build. The build tests remove `dist/` during cleanup.
+`acceptance` then runs `cucumber-js`, which prints a summary and writes `logs/cucumber.html`.
 
 ### Hosting and distribution
 
@@ -562,13 +565,13 @@ The deployment artifact is `dist/link-up`, a full-stack executable for VPS deplo
 
 All shipped source lives under `src/`. The build copies browser assets into `dist/` and stages third-party assets from `node_modules/` into `dist/external/`, preserving asset URLs. `dist/` is generated and never edited directly.
 
-**Versioning.** The `version` in `package.json` is the authoritative version, formatted `MAJOR_VERSION.YYYYMMDD`. GitHub Actions updates the date after branch pushes, using the push date in `America/New_York`. The major number changes by hand. Workbox manages cache identity through generated asset revisions.
+**Versioning.** `build.js` preserves the base version in `package.json` and replaces the build metadata with the current date in `America/New_York`, producing `MAJOR.MINOR.PATCH+YYYYMMDD`. Workbox manages cache identity through generated asset revisions.
 
 Coordinate application updates with stored-data and index compatibility, leaving recoverable state after failed or interrupted updates.
 
 The app downloads from a central server and needs integrity verification, which hosting alone does not provide. Authentic distribution and recoverable updates for the Bun executable and the PWA, including manual deployment, public HTTPS hosting, and rollback, remain design requirements.
 
-The build only bundles the application. Deployment is separate and not automated.
+If acceptance passes, `deploy` raises an error without publishing anything.
 
 ### Main folders
 
