@@ -1,5 +1,6 @@
 {
     "default": {
+        "format": ["summary", "html:logs/cucumber.html"],
         "formatOptions": {
             "snippetInterface": "synchronous"
         }

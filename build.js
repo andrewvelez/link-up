@@ -127,14 +127,6 @@ function removeComments() {
 }
 
 /**
- * @description Removes generated build output.
- * @returns {void}
- */
-function clean() {
-  rmSync("./dist", { recursive: true, force: true });
-}
-
-/**
  * @description Updates package.json with the build date and incremented build number.
  */
 function updateBuildVersion() {
@@ -151,6 +143,21 @@ function updateBuildVersion() {
   writeFileSync("./package.json", `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
+/**
+ * @description Removes generated build output.
+ * @returns {void}
+ */
+function clean() {
+  rmSync("./dist", { recursive: true, force: true });
+
+  console.log("Clean completed successfully.");
+}
+
+/**
+ * @description After clean, then builds the Link-Up app.
+ * @returns {Promise} Resolves after the build script command is complete.
+ * @throws {Error} If any part of the build fails.
+ */
 async function build() {
   clean();
   copyBuildFiles();
@@ -158,6 +165,52 @@ async function build() {
   await bundleClientJs();
   await bundleServerExecutable();
   updateBuildVersion();
+
+  console.log("Build completed successfully.");
+}
+
+/**
+ * @description After build, then runs tests for the Link-Up app.
+ * @returns {Promise} Resolves after the test script command is complete.
+ * @throws {Error} If any part of the build fails.
+ */
+async function test() {
+  await build();
+  const { exitCode } = await Bun.$`bun test ./test`.nothrow();
+
+  if (exitCode !== 0) {
+    process.exit(exitCode);
+  }
+
+  console.log("Test completed successfully.");
+}
+
+/**
+ * @description After test, then runs acceptance tests for the Link-Up app.
+ * @returns {Promise} Resolves after the acceptance script command is complete.
+ * @throws {Error} If any part of the build fails.
+ */
+async function acceptance() {
+  await test();
+  const { exitCode } = await Bun.$`cucumber-js`.nothrow();
+
+  if (exitCode !== 0) {
+    process.exit(exitCode);
+  }
+
+  console.log("Acceptance completed successfully.");
+}
+
+/**
+ * @description After acceptance, then deploys the Link-Up app.
+ * @returns {Promise} Resolves after the deploy script command is complete.
+ * @throws {Error} If any part of the build fails.
+ */
+async function deploy() {
+  await acceptance();
+  throw new Error("deploy script command not implemented yet");
+
+  console.log("Deploy completed successfully.");
 }
 
 /**
@@ -166,7 +219,7 @@ async function build() {
 async function main() {
   process.chdir(import.meta.dir);
 
-  const buildCommands = [build, clean];
+  const buildCommands = [clean, build, test, acceptance, deploy];
   const argvCommand = process.argv[2];
   const cmdFunc = buildCommands.find(cmdFunc => cmdFunc.name === argvCommand);
 

@@ -46,7 +46,7 @@ describe.serial("build", () => {
     });
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr.toString()).toContain("Usage: bun build.js <build|clean>");
+    expect(result.stderr.toString()).toContain("Usage: bun build.js <clean|build|test|acceptance|deploy>");
   });
 
   test("copies application files and dependencies into dist", () => {

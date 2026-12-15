@@ -15,6 +15,7 @@
 - We should not put markup (html) within js files. At a minimum, web components should have markup/styles separated from scripting.
 - Keep each web component and its markup, script, and component-specific styles in its own folder under `src/components/`.
 - Web components use the regular DOM; do not use Shadow DOM.
+- For functions, prefer synchronous code over async code unless async code is necessary.
 
 ## Misc
 

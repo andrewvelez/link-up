@@ -19,7 +19,7 @@ bun install --frozen-lockfile
 
 | Command | Description |
 | --- | --- |
-| `bun run unit` | Run Bun unit tests in `test/`. |
+| `bun run test` | Run Bun unit tests in `test/`. |
 | `bun run build` | Clean and build the application. |
 | `bun run clean` | Remove `dist/`. |
 
