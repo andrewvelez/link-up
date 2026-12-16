@@ -1,6 +1,6 @@
 /**
  * @author Andrew Velez
- * @license MIT
+ * SPDX-License-Identifier: MIT OR Apache-2.0
  * @description Precaches the PWA and serves each asset cache-first by revisioned URL.
  */
 

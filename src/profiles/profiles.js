@@ -1,6 +1,6 @@
 /**
  * @author Andrew Velez
- * @license MIT
+ * SPDX-License-Identifier: MIT OR Apache-2.0
  * @module
  * @description Switches between the public profile views.
  */

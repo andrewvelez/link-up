@@ -1,6 +1,6 @@
 /**
  * @author Andrew Velez 2026
- * @license SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: MIT OR Apache-2.0
  * @desc Tests application bundling and cleanup.
  */
 
@@ -53,6 +53,7 @@ describe.serial("build", () => {
     copyBuildFiles();
 
     for (const [source, output] of [
+      ["THIRD-PARTY-NOTICES.txt", "dist/third-party-notices.txt"],
       ["src/home/default.html", "dist/default.html"],
       ["src/profiles/profiles.html", "dist/profiles.html"],
       ["src/components/login/login.js", "dist/components/login/login.js"],
@@ -216,6 +217,7 @@ describe.serial("build", () => {
 
     const manifest = JSON.parse(readFileSync("dist/sw.js", "utf8"));
     for (const [path, url] of [
+      ["dist/third-party-notices.txt", "third-party-notices.txt"],
       ["dist/default.html", "/"],
       ["dist/profiles.html", "profiles.html"],
       ["dist/components/login/login.html", "components/login/login.html"],
@@ -299,7 +301,7 @@ describe.serial("build integration", () => {
         expect(await head.text()).toBe("");
       }
 
-      for (const path of ["styles/global.css", "sw.min.js", "components/login/login.html", "external/htmx.min.js"]) {
+      for (const path of ["styles/global.css", "sw.min.js", "components/login/login.html", "external/htmx.min.js", "third-party-notices.txt"]) {
         const response = await fetch(new URL(path, url));
         expect(response.status).toBe(200);
         expect(await response.text()).toBe(readFileSync(`dist/${path}`, "utf8"));

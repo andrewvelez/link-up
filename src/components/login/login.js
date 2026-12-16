@@ -1,6 +1,6 @@
 /**
  * @author Andrew Velez
- * @license MIT
+ * SPDX-License-Identifier: MIT OR Apache-2.0
  * @description Loads the login placeholder into the regular DOM with htmx.
  */
 

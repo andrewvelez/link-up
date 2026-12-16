@@ -24,3 +24,8 @@ licensed under the Apache License, Version 2.0
 http://www.apache.org/licenses/LICENSE-2.0) or the MIT license,
 ([`LICENSE-MIT`](LICENSE-MIT) or http://opensource.org/licenses/MIT), at your
 option.
+
+## Third-party software
+
+Third-party software retains its own licenses. See THIRD-PARTY-NOTICES.txt
+or visit /third-party-notices.txt in the running application.

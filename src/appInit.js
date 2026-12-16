@@ -1,6 +1,6 @@
 /**
  * @author Andrew Velez
- * @license MIT
+ * SPDX-License-Identifier: MIT OR Apache-2.0
  * @description Initializes Link-up pages with standard browser APIs.
  */
 

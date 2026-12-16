@@ -1,6 +1,6 @@
 /**
  * @author Andrew Velez
- * @license MIT
+ * SPDX-License-Identifier: MIT OR Apache-2.0
  * @description Defines routes for the PWA files embedded in the executable.
  */
 
@@ -12,6 +12,7 @@ import loginStyles from "../dist/components/login/login.css" with { type: "file"
 import profiles from "../dist/profiles.html" with { type: "file" };
 import profileViews from "../dist/js/profiles.js" with { type: "file" };
 import manifest from "../dist/manifest.json" with { type: "file" };
+import notices from "../dist/third-party-notices.txt" with { type: "file" };
 import serviceWorker from "../dist/sw.min.js" with { type: "file" };
 import htmx from "../dist/external/htmx.min.js" with { type: "file" };
 import icon192 from "../dist/icons/192x192.png" with { type: "file" };
@@ -38,6 +39,7 @@ const assets = {
   loginStyles,
   profileViews,
   manifest,
+  notices,
   serviceWorker,
   htmx,
   icon192,
@@ -83,6 +85,7 @@ export const routes = {
   "/js/profiles.js": asset(assets.profileViews),
   "/js/appInit.js": asset(assets.appInitialization),
   "/manifest.json": asset(assets.manifest),
+  "/third-party-notices.txt": asset(assets.notices),
   "/icons/mockup.svg": asset(assets.mockupArtwork),
   "/icons/192x192.png": asset(assets.icon192),
   "/icons/24x24.png": asset(assets.icon24),

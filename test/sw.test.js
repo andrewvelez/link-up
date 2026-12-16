@@ -1,6 +1,6 @@
 /**
  * @author Andrew Velez 2026
- * @license SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: MIT OR Apache-2.0
  * @description Tests the service worker's Workbox precache configuration.
  */
 

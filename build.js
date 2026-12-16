@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * @author Andrew Velez
- * @license MIT
+ * SPDX-License-Identifier: MIT OR Apache-2.0
  * @description Builds Link-up with Bun.
  */
 
@@ -19,7 +19,7 @@ async function injectPrecacheManifest({
   } = {}) {
   const result = await injectManifest({
     globDirectory,
-    globPatterns: ["**/*.{html,js,json,css,svg,png}"],
+    globPatterns: ["**/*.{html,js,json,css,svg,png}", "third-party-notices.txt"],
     modifyURLPrefix: { "default.html": "/" },
     swSrc,
     swDest,
@@ -80,6 +80,29 @@ async function bundleServerExecutable() {
 
 }
 
+function writeThirdPartyNotices() {
+  const packages = [
+    "htmx.org", "open-props", "workbox-core", "workbox-precaching",
+    "workbox-routing", "workbox-strategies",
+  ];
+  const notices = new Map();
+  for (const name of packages) {
+    const directory = `./node_modules/${name}`;
+    const { version, license } = JSON.parse(readFileSync(`${directory}/package.json`, "utf8"));
+    const text = readFileSync(`${directory}/LICENSE`, "utf8").trim();
+    const identifier = license === "BSD-0-Clause" ? "0BSD" : license;
+    if (!notices.has(text)) notices.set(text, []);
+    notices.get(text).push(`${name} ${version} (${identifier})`);
+  }
+
+  const sections = ["Third-Party Software Notices"];
+  for (const [text, names] of notices) {
+    sections.push(names.join("\n"), text);
+  }
+  writeFileSync("THIRD-PARTY-NOTICES.txt", `${sections.join("\n\n")}\n`);
+  cpSync("THIRD-PARTY-NOTICES.txt", "./dist/third-party-notices.txt");
+}
+
 /**
  * @description Copies directories for the build.
  */
@@ -99,7 +122,7 @@ function copyBuildFiles() {
   mkdirSync("./dist/external", { recursive: true });
   cpSync("./node_modules/htmx.org/dist/htmx.min.js", "./dist/external/htmx.min.js");
   cpSync("./node_modules/open-props/open-props.min.css", "./dist/external/open-props.min.css");
-
+  writeThirdPartyNotices();
 }
 
 /**
