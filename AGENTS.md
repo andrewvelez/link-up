@@ -16,6 +16,10 @@
 - Keep each web component and its markup, script, and component-specific styles in its own folder under `src/components/`.
 - Web components use the regular DOM; do not use Shadow DOM.
 - For functions, prefer synchronous code over async code unless async code is necessary.
+- Rule of thumb for JSDoc:
+  - Exported functions to document their public contracts.
+  - Explicit types to annotate where inference is insufficient.
+  - Private functions to document only non-obvious behavior or constraints.
 
 ## Misc
 

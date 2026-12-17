@@ -14,13 +14,14 @@ const originalGlobals = new Map(
 );
 let importNumber = 0;
 
+/** @param {string} name */
 function restoreGlobal(name) {
   const descriptor = originalGlobals.get(name);
 
   if (descriptor) {
     Object.defineProperty(globalThis, name, descriptor);
   } else {
-    delete globalThis[name];
+    Reflect.deleteProperty(globalThis, name);
   }
 }
 
@@ -34,12 +35,18 @@ function createElement(properties = {}) {
     addEventListener: mock((type, listener) => listeners.set(type, listener)),
     setAttribute: mock((name, value) => attributes.set(name, value)),
     removeAttribute: mock((name) => attributes.delete(name)),
-    getAttribute: (name) => attributes.get(name),
+    getAttribute: (/** @type {string} */ name) => attributes.get(name),
     ...properties,
     listeners,
   };
 }
 
+/**
+ * @param {Object} [options]
+ * @param {Function} [options.share]
+ * @param {{register: Function}} [options.serviceWorker]
+ * @param {string} [options.href]
+ */
 async function loadApp({
   share,
   serviceWorker,
@@ -67,9 +74,7 @@ async function loadApp({
   if (share) navigator.share = share;
   if (serviceWorker) navigator.serviceWorker = serviceWorker;
 
-  globalThis.document = document;
-  globalThis.window = window;
-  globalThis.navigator = navigator;
+  Object.assign(globalThis, { document, window, navigator });
 
   const app = await import(`../src/appInit.js?test=${importNumber++}`);
 

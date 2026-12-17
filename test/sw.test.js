@@ -9,7 +9,7 @@ import { afterEach, describe, expect, mock, test } from "bun:test";
 const originalSelf = Object.getOwnPropertyDescriptor(globalThis, "self");
 const precacheAndRoute = mock(() => {});
 
-const registerRoute = mock(() => {});
+const registerRoute = mock((matches, strategy) => {});
 const NetworkOnly = mock(function (options) { return { options }; });
 const PrecacheFallbackPlugin = mock(function (options) { return { options }; });
 
@@ -25,7 +25,7 @@ function restoreSelf() {
   if (originalSelf) {
     Object.defineProperty(globalThis, "self", originalSelf);
   } else {
-    delete globalThis.self;
+    Reflect.deleteProperty(globalThis, "self");
   }
 }
 
@@ -42,7 +42,7 @@ describe("service worker", () => {
       { revision: "login-revision", url: "/" },
     ];
 
-    globalThis.self = { __WB_MANIFEST: manifest };
+    Object.assign(globalThis, { self: { __WB_MANIFEST: manifest } });
 
     await import(`../src/sw.js?test=${Date.now()}`);
 
@@ -55,14 +55,15 @@ describe("service worker", () => {
     const [matches, strategy] = registerRoute.mock.calls[0];
     expect(strategy.options.plugins).toHaveLength(1);
     expect(strategy.options.plugins[0].options.fallbackURL).toBe("/");
-    for (const [path, mode, expected] of [
-      ["/", "navigate", true],
-      ["/default", "navigate", true],
-      ["/default.html", "navigate", true],
-      ["/home.html", "navigate", false],
-      ["/profiles.html", "navigate", false],
-      ["/", "cors", false],
-    ]) {
+    const cases = [
+      { path: "/", mode: "navigate", expected: true },
+      { path: "/default", mode: "navigate", expected: true },
+      { path: "/default.html", mode: "navigate", expected: true },
+      { path: "/home.html", mode: "navigate", expected: false },
+      { path: "/profiles.html", mode: "navigate", expected: false },
+      { path: "/", mode: "cors", expected: false },
+    ];
+    for (const { path, mode, expected } of cases) {
       expect(matches({ request: { mode }, url: new URL(path, "https://example.test") })).toBe(expected);
     }
   });

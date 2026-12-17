@@ -1,13 +1,13 @@
 {
   "compilerOptions": {
     "allowJs": true,
-    "checkJs": false,
+    "checkJs": true,
     "noEmit": true,
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "types": ["bun"]
   },
-  "include": ["build.js", "src/**/*.js"],
+  "include": ["**/*.js"],
   "exclude": ["dist", "node_modules"]
 }

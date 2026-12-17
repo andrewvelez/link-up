@@ -4,7 +4,7 @@
  * @desc Tests application bundling and cleanup.
  */
 
-import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -26,16 +26,35 @@ import {
 
 const fixtures = fileURLToPath(new URL("./fixtures/build/", import.meta.url));
 
+function buildFailure(message = "") {
+  if (!message) return { success: false, outputs: [], logs: [] };
+  const error = Object.freeze({
+    name: "BuildMessage",
+    level: "error",
+    position: null,
+    message,
+    toString: () => message,
+  });
+  return { success: false, outputs: [], logs: [error] };
+}
+
+/** @returns {Array<{url: string, revision: string}>} */
+function readPrecacheManifest() {
+  return JSON.parse(readFileSync("dist/sw.js", "utf8"));
+}
+
 describe.serial("build", () => {
-  let compile;
+  const originalBuild = Bun.build;
+  const compile = mock(originalBuild);
 
   beforeEach(() => {
     clean();
-    compile = spyOn(Bun, "build").mockResolvedValue({ success: true, logs: [] });
+    Bun.build = compile.mockResolvedValue({ success: true, logs: [], outputs: [] });
   });
 
   afterEach(() => {
-    compile.mockRestore();
+    Bun.build = originalBuild;
+    compile.mockClear();
     clean();
   });
 
@@ -46,7 +65,7 @@ describe.serial("build", () => {
     });
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr.toString()).toContain("Usage: bun build.js <clean|build|test|acceptance|deploy>");
+    expect(result.stderr.toString()).toContain("Usage: bun build.js <clean|build|test|start|acceptance|deploy>");
   });
 
   test("copies application files and dependencies into dist", () => {
@@ -105,7 +124,7 @@ describe.serial("build", () => {
 
   test("reports service-worker compilation errors and keeps the intermediate file", async () => {
     copyBuildFiles();
-    compile.mockResolvedValue({ success: false, logs: ["Service-worker syntax error"] });
+    compile.mockResolvedValue(buildFailure("Service-worker syntax error"));
 
     await expect(bundleClientJs()).rejects.toThrow("Service-worker syntax error");
 
@@ -114,7 +133,7 @@ describe.serial("build", () => {
 
   test("reports a service-worker compilation failure when no logs are available", async () => {
     copyBuildFiles();
-    compile.mockResolvedValue({ success: false, logs: [] });
+    compile.mockResolvedValue(buildFailure());
 
     await expect(bundleClientJs()).rejects.toThrow("Service-worker build failed.");
   });
@@ -134,13 +153,13 @@ describe.serial("build", () => {
   });
 
   test("reports server compilation errors", async () => {
-    compile.mockResolvedValue({ success: false, logs: ["Server syntax error"] });
+    compile.mockResolvedValue(buildFailure("Server syntax error"));
 
     await expect(bundleServerExecutable()).rejects.toThrow("Server syntax error");
   });
 
   test("reports a server compilation failure when no logs are available", async () => {
-    compile.mockResolvedValue({ success: false, logs: [] });
+    compile.mockResolvedValue(buildFailure());
 
     await expect(bundleServerExecutable()).rejects.toThrow("Build failed.");
   });
@@ -157,7 +176,7 @@ describe.serial("build", () => {
   });
 
   test("stops the build if service-worker compilation fails", async () => {
-    compile.mockResolvedValue({ success: false, logs: ["Service-worker syntax error"] });
+    compile.mockResolvedValue(buildFailure("Service-worker syntax error"));
 
     await expect(build()).rejects.toThrow("Service-worker syntax error");
 
@@ -215,7 +234,7 @@ describe.serial("build", () => {
 
     await injectPrecacheManifest({ swSrc: `${fixtures}/manifest.js` });
 
-    const manifest = JSON.parse(readFileSync("dist/sw.js", "utf8"));
+    const manifest = readPrecacheManifest();
     for (const [path, url] of [
       ["dist/third-party-notices.txt", "third-party-notices.txt"],
       ["dist/default.html", "/"],
@@ -236,16 +255,18 @@ describe.serial("build", () => {
   test("updates precache revisions when asset contents change", async () => {
     copyBuildFiles();
     await injectPrecacheManifest({ swSrc: `${fixtures}/manifest.js` });
-    const before = JSON.parse(readFileSync("dist/sw.js", "utf8"));
+    const before = readPrecacheManifest();
     const updated = JSON.stringify({ name: "Updated application" });
     writeFileSync("dist/manifest.json", updated);
 
     await injectPrecacheManifest({ swSrc: `${fixtures}/manifest.js` });
 
-    const after = JSON.parse(readFileSync("dist/sw.js", "utf8"));
+    const after = readPrecacheManifest();
     const revision = createHash("md5").update(updated).digest("hex");
     expect(after).toContainEqual({ url: "manifest.json", revision });
-    expect(before.find(({ url }) => url === "manifest.json").revision).not.toBe(revision);
+    const previous = before.find(({ url }) => url === "manifest.json");
+    if (!previous) throw new Error("Missing manifest.json in the original precache.");
+    expect(previous.revision).not.toBe(revision);
   });
 
   test("fails when the service worker has no manifest placeholder", async () => {
@@ -283,7 +304,7 @@ describe.serial("build integration", () => {
       stdout: "pipe",
       stderr: "inherit",
     });
-    const lines = createInterface({ input: Readable.fromWeb(server.stdout) });
+    const lines = createInterface({ input: Readable.from(server.stdout) });
 
     try {
       const [line] = await once(lines, "line", { signal: AbortSignal.timeout(5_000) });

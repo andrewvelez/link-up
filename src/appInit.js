@@ -4,6 +4,7 @@
  * @description Initializes Link-up pages with standard browser APIs.
  */
 
+/** @type {HTMLButtonElement|null} */
 const shareButton = document.querySelector("#share-button");
 
 function shareLinkUp() {

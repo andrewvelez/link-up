@@ -6,17 +6,18 @@
  */
 
 
-const viewSelector = document.querySelector("#profile-view");
-const app = document.querySelector("#app");
-const map = document.querySelector("#profiles-map");
+const viewSelector = /** @type {HTMLFieldSetElement} */ (document.querySelector("#profile-view"));
+const app = /** @type {HTMLElement} */ (document.querySelector("#app"));
+const map = /** @type {HTMLDivElement} */ (document.querySelector("#profiles-map"));
 
 viewSelector.addEventListener("change", (event) => {
+  if (!(event.target instanceof HTMLInputElement)) return;
   app.dataset.view = event.target.value;
   map.hidden = event.target.value !== "map";
 });
 
-const columnSelector = document.querySelector("#profile-columns");
-const profiles = document.querySelector("#profiles-results");
+const columnSelector = /** @type {HTMLSelectElement} */ (document.querySelector("#profile-columns"));
+const profiles = /** @type {HTMLUListElement} */ (document.querySelector("#profiles-results"));
 
 columnSelector.addEventListener("change", () => {
   profiles.style.setProperty("--profile-columns", columnSelector.value);

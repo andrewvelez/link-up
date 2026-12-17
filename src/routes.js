@@ -55,16 +55,13 @@ const assets = {
   mockupArtwork,
 };
 
-/**
- * @description Serves an embedded file for GET and HEAD requests.
- * @param {string} path The embedded file path.
- * @returns {Object} A Bun route with GET and HEAD handlers.
- */
+/** @param {string} path The embedded file path. */
 function asset(path) {
   const handler = () => new Response(Bun.file(path));
   return { GET: handler, HEAD: handler };
 }
 
+/** @param {string} path The redirect destination. */
 function redirect(path) {
   const handler = () => new Response(null, { status: 302, headers: { Location: path } });
   return { GET: handler, HEAD: handler };

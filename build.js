@@ -9,8 +9,11 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { injectManifest } from "workbox-build";
 
 /**
- * @description Injects the precache manifest into the service worker.
- * @returns {Promise} Resolves with the manifest injection result.
+ * Injects the precache manifest and returns Workbox's build result.
+ * @param {Object} [options]
+ * @param {string} [options.globDirectory="./dist"] Directory to precache.
+ * @param {string} [options.swSrc="./src/sw.js"] Service worker template.
+ * @param {string} [options.swDest="./dist/sw.js"] Injected service worker.
  */
 async function injectPrecacheManifest({
     globDirectory = "./dist",
@@ -33,14 +36,12 @@ async function injectPrecacheManifest({
 }
 
 /**
- * @description Injects the precache manifest and bundles the client service worker.
- * @returns {Promise} Resolves after the client bundle succeeds.
+ * Writes dist/sw.min.js and removes the intermediate service worker on success.
  * @throws {Error} If manifest injection or client bundling fails.
  */
 async function bundleClientJs() {
   await injectPrecacheManifest();
 
-  /** @type {Object} Bun compilation result containing success and logs properties. */
   const result = await Bun.build({
     entrypoints: ["./dist/sw.js"],
     outdir: "./dist",
@@ -58,13 +59,10 @@ async function bundleClientJs() {
 }
 
 /**
- * @description Compiles the server entry point into an executable.
- * @returns {Promise} Resolves after compilation succeeds.
+ * Compiles the server and staged assets into dist/link-up.
  * @throws {Error} If Bun cannot compile the server executable.
  */
 async function bundleServerExecutable() {
-
-  /** @type {Object} Bun compilation result containing success and logs properties. */
   const result = await Bun.build({
     entrypoints: ["./src/server.js"],
     compile: { outfile: "./dist/link-up" },
@@ -104,7 +102,7 @@ function writeThirdPartyNotices() {
 }
 
 /**
- * @description Copies directories for the build.
+ * Stages the client files in dist and regenerates THIRD-PARTY-NOTICES.txt.
  */
 function copyBuildFiles() {
   mkdirSync("./dist/js", { recursive: true });
@@ -126,7 +124,7 @@ function copyBuildFiles() {
 }
 
 /**
- * @description Removes HTML comments from a string.
+ * Removes HTML comments while preserving markup and script contents.
  * @param {string} html The HTML to transform.
  * @returns {string} The HTML with comments removed.
  */
@@ -139,7 +137,7 @@ function stripHtmlComments(html) {
 }
 
 /**
- * @description Removes HTML comments from copied build pages.
+ * Strips comments from HTML files in dist, overwriting each file.
  */
 function removeComments() {
   for (const file of new Bun.Glob("**/*.html").scanSync("./dist")) {
@@ -149,9 +147,6 @@ function removeComments() {
   }
 }
 
-/**
- * @description Updates package.json with the build date and incremented build number.
- */
 function updateBuildVersion() {
   const packageJson = JSON.parse(readFileSync("./package.json", "utf8"));
   const [version, metadata] = packageJson.version.split("+");
@@ -167,8 +162,7 @@ function updateBuildVersion() {
 }
 
 /**
- * @description Removes generated build output.
- * @returns {void}
+ * Removes dist and all its contents, including the server executable.
  */
 function clean() {
   rmSync("./dist", { recursive: true, force: true });
@@ -176,27 +170,26 @@ function clean() {
   console.log("Clean completed successfully.");
 }
 
-/**
- * @description After clean, then builds the Link-Up app.
- * @returns {Promise} Resolves after the build script command is complete.
- * @throws {Error} If any part of the build fails.
- */
-async function build() {
+/** Clears all of dist before staging client files. */
+async function bundleClientFiles() {
   clean();
   copyBuildFiles();
   removeComments();
   await bundleClientJs();
+}
+
+/**
+ * Rebuilds dist from scratch and records the build date in package.json.
+ * @throws {Error} If any part of the build fails.
+ */
+async function build() {
+  await bundleClientFiles();
   await bundleServerExecutable();
   updateBuildVersion();
 
   console.log("Build completed successfully.");
 }
 
-/**
- * @description After build, then runs tests for the Link-Up app.
- * @returns {Promise} Resolves after the test script command is complete.
- * @throws {Error} If any part of the build fails.
- */
 async function test() {
   await build();
   const { exitCode } = await Bun.$`bun test ./test`.nothrow();
@@ -208,13 +201,16 @@ async function test() {
   console.log("Test completed successfully.");
 }
 
-/**
- * @description After test, then runs acceptance tests for the Link-Up app.
- * @returns {Promise} Resolves after the acceptance script command is complete.
- * @throws {Error} If any part of the build fails.
- */
+async function start() {
+  await test();
+  // The build tests clean dist, so restore the files the server imports.
+  await bundleClientFiles();
+  await import("./src/server.js");
+}
+
 async function acceptance() {
   await test();
+  await Bun.$`bun check -p jsconfig.json`;
   const { exitCode } = await Bun.$`cucumber-js`.nothrow();
 
   if (exitCode !== 0) {
@@ -224,11 +220,6 @@ async function acceptance() {
   console.log("Acceptance completed successfully.");
 }
 
-/**
- * @description After acceptance, then deploys the Link-Up app.
- * @returns {Promise} Resolves after the deploy script command is complete.
- * @throws {Error} If any part of the build fails.
- */
 async function deploy() {
   await acceptance();
   throw new Error("deploy script command not implemented yet");
@@ -236,13 +227,10 @@ async function deploy() {
   console.log("Deploy completed successfully.");
 }
 
-/**
- * @description entrypoint to module
- */
 async function main() {
   process.chdir(import.meta.dir);
 
-  const buildCommands = [clean, build, test, acceptance, deploy];
+  const buildCommands = [clean, build, test, start, acceptance, deploy];
   const argvCommand = process.argv[2];
   const cmdFunc = buildCommands.find(cmdFunc => cmdFunc.name === argvCommand);
 
@@ -253,9 +241,7 @@ async function main() {
   }
 }
 
-/**
- * @description DO NOT REMOVE
- */
+// Keep the CLI from running when tests import the build functions.
 if (import.meta.main) {
   await main();
 }
