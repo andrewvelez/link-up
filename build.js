@@ -191,7 +191,6 @@ async function build() {
 }
 
 async function test() {
-  await build();
   const { exitCode } = await Bun.$`bun test ./test`.nothrow();
 
   if (exitCode !== 0) {
@@ -202,13 +201,13 @@ async function test() {
 }
 
 async function start() {
+  await build();
   await test();
-  // The build tests clean dist, so restore the files the server imports.
-  await bundleClientFiles();
   await import("./src/server.js");
 }
 
 async function acceptance() {
+  await build();
   await test();
   await Bun.$`bun check -p jsconfig.json`;
   const { exitCode } = await Bun.$`cucumber-js`.nothrow();

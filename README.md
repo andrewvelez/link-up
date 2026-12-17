@@ -22,8 +22,8 @@ bun install --frozen-lockfile
 | --- | --- |
 | `bun run clean` | Remove `dist/`. |
 | `bun run build` | Clean `dist/`, build `dist/link-up`, and update the build date in `package.json`. |
-| `bun run test` | Build, then run the Bun tests in `test/`. |
-| `bun run acceptance` | Run `test`, then run Cucumber and write `logs/cucumber.html`. |
+| `bun run test` | Run the unit tests with mocked resources. No build is required. |
+| `bun run acceptance` | Build, run unit tests, check JavaScript types, then run Cucumber and write `logs/cucumber.html`. |
 | `bun run deploy` | Run `acceptance`, then exit with an error because deployment is unimplemented. |
 
 Each command stops at the first failure. The Cucumber scenarios are currently
