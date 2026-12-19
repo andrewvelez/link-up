@@ -4,60 +4,19 @@
  * @description Defines routes for the PWA files embedded in the executable.
  */
 
-import appInitialization from "../dist/js/appInit.js" with { type: "file" };
-import login from "../dist/default.html" with { type: "file" };
-import loginComponent from "../dist/components/login/login.js" with { type: "file" };
-import loginMarkup from "../dist/components/login/login.html" with { type: "file" };
-import loginStyles from "../dist/components/login/login.css" with { type: "file" };
-import profiles from "../dist/profiles.html" with { type: "file" };
-import profileViews from "../dist/js/profiles.js" with { type: "file" };
-import manifest from "../dist/manifest.json" with { type: "file" };
-import notices from "../dist/third-party-notices.txt" with { type: "file" };
-import serviceWorker from "../dist/sw.min.js" with { type: "file" };
-import htmx from "../dist/external/htmx.min.js" with { type: "file" };
-import icon192 from "../dist/icons/192x192.png" with { type: "file" };
-import icon24 from "../dist/icons/24x24.png" with { type: "file" };
-import icon48 from "../dist/icons/48x48.png" with { type: "file" };
-import icon512 from "../dist/icons/512x512.png" with { type: "file" };
-import icon192Named from "../dist/icons/icon_192.png" with { type: "file" };
-import icon24Named from "../dist/icons/icon_24.png" with { type: "file" };
-import icon48Named from "../dist/icons/icon_48.png" with { type: "file" };
-import icon512Named from "../dist/icons/icon_512.png" with { type: "file" };
-import styles from "../dist/styles/global.css" with { type: "file" };
-import openPropsStyles from "../dist/external/open-props.min.css" with { type: "file" };
-import mockupArtwork from "../dist/icons/mockup.svg" with { type: "file" };
+// Bun preserves the top-level asset directory in each embedded file name.
+const files = new Map(Bun.embeddedFiles.map(file => {
+  if (!("name" in file) || typeof file.name !== "string") {
+    throw new Error("Expected a named embedded file.");
+  }
+  return [file.name.slice(file.name.indexOf("/") + 1), file];
+}));
 
-const pages = {
-  Default: login,
-  Profiles: profiles,
-};
-
-const assets = {
-  appInitialization,
-  loginComponent,
-  loginMarkup,
-  loginStyles,
-  profileViews,
-  manifest,
-  notices,
-  serviceWorker,
-  htmx,
-  icon192,
-  icon24,
-  icon48,
-  icon512,
-  icon192Named,
-  icon24Named,
-  icon48Named,
-  icon512Named,
-  styles,
-  openPropsStyles,
-  mockupArtwork,
-};
-
-/** @param {string} path The embedded file path. */
+/** @param {string} path The path relative to the embedded asset directory. */
 function asset(path) {
-  const handler = () => new Response(Bun.file(path));
+  const file = files.get(path);
+  if (!file) throw new Error(`Missing embedded asset: ${path}`);
+  const handler = () => new Response(file);
   return { GET: handler, HEAD: handler };
 }
 
@@ -68,33 +27,30 @@ function redirect(path) {
 }
 
 export const routes = {
-  "/": asset(pages.Default),
+  "/": asset("default.html"),
   "/default": redirect("/"),
   "/default.html": redirect("/"),
   "/index": redirect("/"),
   "/index.html": redirect("/"),
-  "/Profiles": asset(pages.Profiles),
+  "/Profiles": asset("profiles.html"),
   "/profiles": redirect("/Profiles"),
   "/profiles.html": redirect("/Profiles"),
-  "/components/login/login.js": asset(assets.loginComponent),
-  "/components/login/login.html": asset(assets.loginMarkup),
-  "/components/login/login.css": asset(assets.loginStyles),
-  "/js/profiles.js": asset(assets.profileViews),
-  "/js/appInit.js": asset(assets.appInitialization),
-  "/manifest.json": asset(assets.manifest),
-  "/third-party-notices.txt": asset(assets.notices),
-  "/icons/mockup.svg": asset(assets.mockupArtwork),
-  "/icons/192x192.png": asset(assets.icon192),
-  "/icons/24x24.png": asset(assets.icon24),
-  "/icons/48x48.png": asset(assets.icon48),
-  "/icons/512x512.png": asset(assets.icon512),
-  "/icons/icon_192.png": asset(assets.icon192Named),
-  "/icons/icon_24.png": asset(assets.icon24Named),
-  "/icons/icon_48.png": asset(assets.icon48Named),
-  "/icons/icon_512.png": asset(assets.icon512Named),
-  "/external/htmx.min.js": asset(assets.htmx),
-  "/styles/global.css": asset(assets.styles),
-  "/external/open-props.min.css": asset(assets.openPropsStyles),
-  "/sw.min.js": asset(assets.serviceWorker),
+  "/components/login/login.css": asset("components/login/login.css"),
+  "/js/profiles.js": asset("js/profiles.js"),
+  "/js/appInit.js": asset("js/appInit.js"),
+  "/manifest.json": asset("manifest.json"),
+  "/third-party-notices.txt": asset("third-party-notices.txt"),
+  "/icons/mockup.svg": asset("icons/mockup.svg"),
+  "/icons/192x192.png": asset("icons/192x192.png"),
+  "/icons/24x24.png": asset("icons/24x24.png"),
+  "/icons/48x48.png": asset("icons/48x48.png"),
+  "/icons/512x512.png": asset("icons/512x512.png"),
+  "/icons/icon_192.png": asset("icons/icon_192.png"),
+  "/icons/icon_24.png": asset("icons/icon_24.png"),
+  "/icons/icon_48.png": asset("icons/icon_48.png"),
+  "/icons/icon_512.png": asset("icons/icon_512.png"),
+  "/styles/global.css": asset("styles/global.css"),
+  "/external/open-props.min.css": asset("external/open-props.min.css"),
+  "/sw.min.js": asset("sw.min.js"),
   "/*": () => new Response("Not found", { status: 404 }),
 };

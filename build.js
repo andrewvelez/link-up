@@ -65,11 +65,7 @@ async function bundleClientJs() {
 async function bundleServerExecutable() {
   const result = await Bun.build({
     entrypoints: ["./src/server.js"],
-    compile: { outfile: "./dist/link-up" },
-    naming: {
-      asset: "[name].[ext]",
-      entry: "[name].[ext]",
-    },
+    compile: { outfile: "./dist/link-up", assets: ["./dist"] },
   });
 
   if (!result.success) {
@@ -80,7 +76,7 @@ async function bundleServerExecutable() {
 
 function writeThirdPartyNotices() {
   const packages = [
-    "htmx.org", "open-props", "workbox-core", "workbox-precaching",
+    "open-props", "workbox-core", "workbox-precaching",
     "workbox-routing", "workbox-strategies",
   ];
   const notices = new Map();
@@ -107,9 +103,17 @@ function writeThirdPartyNotices() {
 function copyBuildFiles() {
   mkdirSync("./dist/js", { recursive: true });
   mkdirSync("./dist/styles", { recursive: true });
-  cpSync("./src/home/default.html", "./dist/default.html");
+  const home = readFileSync("./src/home/default.html", "utf8");
+  const login = readFileSync("./src/components/login/login.html", "utf8");
+  const page = new HTMLRewriter().on("link-up-login", {
+    element(element) {
+      element.setInnerContent(login, { html: true });
+    },
+  }).transform(home);
+  writeFileSync("./dist/default.html", page);
+
   cpSync("./src/profiles/profiles.html", "./dist/profiles.html");
-  cpSync("./src/components", "./dist/components", { recursive: true });
+  cpSync("./src/components/login/login.css", "./dist/components/login/login.css");
   cpSync("./src/appInit.js", "./dist/js/appInit.js");
   cpSync("./src/profiles/profiles.js", "./dist/js/profiles.js");
   cpSync("./src/global.css", "./dist/styles/global.css");
@@ -118,8 +122,7 @@ function copyBuildFiles() {
   cpSync("./src/sw.js", "./dist/sw.js");
 
   mkdirSync("./dist/external", { recursive: true });
-  cpSync("./node_modules/htmx.org/dist/htmx.min.js", "./dist/external/htmx.min.js");
-  cpSync("./node_modules/open-props/open-props.min.css", "./dist/external/open-props.min.css");
+  cpSync(Bun.resolveSync("open-props/style", import.meta.dir), "./dist/external/open-props.min.css");
   writeThirdPartyNotices();
 }
 
@@ -203,14 +206,13 @@ async function test() {
 async function start() {
   await build();
   await test();
-  await import("./src/server.js");
+  await Bun.$`./dist/link-up`;
 }
 
 async function acceptance() {
   await build();
   await test();
-  await Bun.$`bun check -p jsconfig.json`;
-  const { exitCode } = await Bun.$`cucumber-js`.nothrow();
+  const { exitCode } = await Bun.$`bun check -p jsconfig.json && cucumber-js`.nothrow();
 
   if (exitCode !== 0) {
     process.exit(exitCode);

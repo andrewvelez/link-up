@@ -8,6 +8,11 @@ import { PrecacheFallbackPlugin, precacheAndRoute } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
 import { NetworkOnly } from "workbox-strategies";
 
+// Keep Workbox's injection point on the service worker scope.
+/** @type {WorkerGlobalScope} */
+const worker = globalThis.self;
+const self = /** @type {ServiceWorkerGlobalScope} */ (worker);
+
 registerRoute(
   ({ request, url }) => request.mode === "navigate" && ["/", "/default", "/default.html"].includes(url.pathname),
   new NetworkOnly({

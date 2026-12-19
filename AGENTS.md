@@ -20,6 +20,7 @@
   - Exported functions to document their public contracts.
   - Explicit types to annotate where inference is insufficient.
   - Private functions to document only non-obvious behavior or constraints.
+- We don't import from build artifacts.
 
 ## Misc
 

@@ -51,7 +51,6 @@ describe.serial("build", () => {
     spyOn(fs, "rmSync").mockReturnValue(undefined);
     spyOn(fs, "writeFileSync").mockReturnValue(undefined);
     spyOn(fs, "readFileSync").mockReturnValue(JSON.stringify({ version: "1.0.0", license: "MIT" }));
-    Object.assign(globalThis, { HTMLRewriter: MockRewriter });
     spyOn(Bun.Glob.prototype, "scanSync").mockImplementation(function* () {
       yield "components/nested/example.html";
     });
@@ -70,31 +69,35 @@ describe.serial("build", () => {
     mock.restore();
   });
 
-  test("stages client files and generates third-party notices", () => {
+  test("stages client files and generates third-party notices", async () => {
+    const home = await Bun.file("./src/home/default.html").text();
+    const login = await Bun.file("./src/components/login/login.html").text();
+    spyOn(fs, "readFileSync").mockReturnValueOnce(home).mockReturnValueOnce(login);
+
     copyBuildFiles();
+
+    expect(fs.writeFileSync).toHaveBeenCalledWith("./dist/default.html", expect.stringContaining(login));
 
     for (const directory of ["js", "styles", "external"]) {
       expect(fs.mkdirSync).toHaveBeenCalledWith(`./dist/${directory}`, { recursive: true });
     }
     for (const [source, output] of [
-      ["./src/home/default.html", "./dist/default.html"],
+      ["./src/components/login/login.css", "./dist/components/login/login.css"],
       ["./src/profiles/profiles.html", "./dist/profiles.html"],
       ["./src/appInit.js", "./dist/js/appInit.js"],
       ["./src/profiles/profiles.js", "./dist/js/profiles.js"],
       ["./src/global.css", "./dist/styles/global.css"],
       ["./src/manifest.json", "./dist/manifest.json"],
       ["./src/sw.js", "./dist/sw.js"],
-      ["./node_modules/htmx.org/dist/htmx.min.js", "./dist/external/htmx.min.js"],
-      ["./node_modules/open-props/open-props.min.css", "./dist/external/open-props.min.css"],
+      [Bun.resolveSync("open-props/style", import.meta.dir), "./dist/external/open-props.min.css"],
       ["THIRD-PARTY-NOTICES.txt", "./dist/third-party-notices.txt"],
     ]) {
       expect(fs.cpSync).toHaveBeenCalledWith(source, output);
     }
-    expect(fs.cpSync).toHaveBeenCalledWith("./src/components", "./dist/components", { recursive: true });
     expect(fs.cpSync).toHaveBeenCalledWith("./src/images", "./dist/icons", { recursive: true });
     expect(fs.writeFileSync).toHaveBeenCalledWith(
       "THIRD-PARTY-NOTICES.txt",
-      expect.stringContaining("htmx.org 1.0.0 (MIT)"),
+      expect.stringContaining("open-props 1.0.0 (MIT)"),
     );
   });
 
@@ -132,11 +135,7 @@ describe.serial("build", () => {
     expect(compile).toHaveBeenCalledTimes(1);
     expect(compile).toHaveBeenCalledWith({
       entrypoints: ["./src/server.js"],
-      compile: { outfile: "./dist/link-up" },
-      naming: {
-        asset: "[name].[ext]",
-        entry: "[name].[ext]",
-      },
+      compile: { outfile: "./dist/link-up", assets: ["./dist"] },
     });
   });
 
@@ -191,12 +190,14 @@ describe.serial("build", () => {
   });
 
   test("registers a comment removal handler and returns the transformed page", () => {
+    Object.assign(globalThis, { HTMLRewriter: MockRewriter });
     expect(stripHtmlComments("original page")).toBe("rewritten page");
     expect(removeComment).toHaveBeenCalledTimes(1);
     expect(transform).toHaveBeenCalledWith("original page");
   });
 
   test("only rewrites the HTML files returned by the scan", () => {
+    Object.assign(globalThis, { HTMLRewriter: MockRewriter });
     spyOn(fs, "readFileSync").mockReturnValue("original page");
     removeComments();
 

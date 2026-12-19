@@ -1,6 +1,6 @@
 {
   "name": "link-up",
-  "version": "0.1.0+20261217",
+  "version": "0.1.0+20261218",
   "description": "A local-first Progressive Web App.",
   "license": "(MIT OR Apache-2.0)",
   "author": "Andrew Velez <andrewvelez@outlook.com>",
@@ -23,9 +23,10 @@
     "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
     "granthdb": "^0.2.12",
     "h3-js": "^4.5.0",
-    "htmx.org": "4.0.0-beta6",
     "open-props": "^1.7.23",
     "workbox-build": "^7.4.1",
-    "workbox-precaching": "^7.4.1"
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1"
   }
 }

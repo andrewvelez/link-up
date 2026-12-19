@@ -1,0 +1,11 @@
+{
+  "extends": "./jsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
+  },
+  "include": [
+    "src/appInit.js",
+    "src/profiles/**/*.js",
+    "src/components/**/*.js"
+  ]
+}

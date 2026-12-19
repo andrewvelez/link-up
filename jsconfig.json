@@ -6,8 +6,13 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "types": ["bun"]
+    "types": []
   },
-  "include": ["**/*.js"],
-  "exclude": ["dist", "node_modules"]
+  "files": [],
+  "references": [
+    { "path": "./jsconfig.browser.json" },
+    { "path": "./jsconfig.bun.json" },
+    { "path": "./jsconfig.node.json" },
+    { "path": "./jsconfig.worker.json" }
+  ]
 }

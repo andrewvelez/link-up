@@ -526,7 +526,7 @@ Raft, Paxos, and Byzantine fault-tolerant consensus. Browser peers are too inter
 - The browser application owns the interface, local state, and essential logic, in plain JavaScript, HTML, and standard browser and PWA APIs. Open Props tokens and application-owned CSS style it.
 - **Language:** JavaScript only, without TypeScript, including JSDoc annotations.
 - **Separation:** keep markup, styles, and scripts apart. Feature logic, persistence, networking, and page behavior live in separate modules, initialized through the shared entry point.
-- **Components:** web components encapsulate reusable elements such as the login form. Each lives in one folder under `src/components/` with its script, HTML, and CSS. Components use the regular DOM; htmx loads their markup, and Shadow DOM is not used.
+- **Components:** web components encapsulate reusable elements such as the login form. Each lives in one folder under `src/components/` with its HTML, CSS, and any script it needs. Components use the regular DOM. The build inserts the login form into the home page so the first response includes it.
 - **Server:** serves application assets and may provide supporting network capabilities. It uses Bun's native HTTP APIs. Evaluate any server framework independently of browser libraries; adding middleware does not move logic or authoritative data off the device.
 
 | Responsibility | Browser | Server |
