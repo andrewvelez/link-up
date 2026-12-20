@@ -5,47 +5,42 @@
  * @description Builds Link-up with Bun.
  */
 
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { injectManifest } from "workbox-build";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+
+const executable = "./bin/link-up";
+
+const assets = {
+  "components/login/login.css": "./src/components/login/login.css",
+  "js/appInit.js": "./src/appInit.js",
+  "js/profiles.js": "./src/profiles/profiles.js",
+  "styles/global.css": "./src/global.css",
+  "manifest.json": "./src/manifest.json",
+  "external/open-props.min.css": Bun.resolveSync("open-props/style", import.meta.dir),
+  "third-party-notices.txt": "./THIRD-PARTY-NOTICES.txt",
+};
 
 /**
- * Injects the precache manifest and returns Workbox's build result.
- * @param {Object} [options]
- * @param {string} [options.globDirectory="./dist"] Directory to precache.
- * @param {string} [options.swSrc="./src/sw.js"] Service worker template.
- * @param {string} [options.swDest="./dist/sw.js"] Injected service worker.
+ * Bundles the service worker with revisions for each public URL.
+ * @param {Object} pages The processed HTML files.
+ * @param {string} pages.home
+ * @param {string} pages.profiles
  */
-async function injectPrecacheManifest({
-    globDirectory = "./dist",
-    swSrc = "./src/sw.js",
-    swDest = "./dist/sw.js",
-  } = {}) {
-  const result = await injectManifest({
-    globDirectory,
-    globPatterns: ["**/*.{html,js,json,css,svg,png}", "third-party-notices.txt"],
-    modifyURLPrefix: { "default.html": "/" },
-    swSrc,
-    swDest,
-  });
-
-  if (result.warnings.length > 0) {
-    console.warn("Warnings encountered while injecting the manifest:", result.warnings.join("\n"));
+async function bundleClientJs(pages) {
+  const manifest = [
+    { revision: Bun.CryptoHasher.hash("md5", pages.home, "hex"), url: "/" },
+    { revision: Bun.CryptoHasher.hash("md5", pages.profiles, "hex"), url: "profiles.html" },
+  ];
+  for (const [url, path] of Object.entries(assets)) {
+    manifest.push({ revision: Bun.CryptoHasher.hash("md5", readFileSync(path), "hex"), url });
+  }
+  for (const icon of new Bun.Glob("**/*.{svg,png}").scanSync("./src/images")) {
+    const content = readFileSync(`./src/images/${icon}`);
+    manifest.push({ revision: Bun.CryptoHasher.hash("md5", content, "hex"), url: `icons/${icon}` });
   }
 
-  return result;
-}
-
-/**
- * Writes dist/sw.min.js and removes the intermediate service worker on success.
- * @throws {Error} If manifest injection or client bundling fails.
- */
-async function bundleClientJs() {
-  await injectPrecacheManifest();
-
   const result = await Bun.build({
-    entrypoints: ["./dist/sw.js"],
-    outdir: "./dist",
-    naming: { entry: "sw.min.js" },
+    entrypoints: ["./src/sw.js"],
+    banner: `self.__WB_MANIFEST = ${JSON.stringify(manifest)};`,
     target: "browser",
     minify: true,
   });
@@ -53,56 +48,41 @@ async function bundleClientJs() {
   if (!result.success) {
     throw new Error(result.logs.join("\n") || "Service-worker build failed.");
   }
-
-  rmSync("./dist/sw.js", { force: true });
-
+  return result.outputs[0];
 }
 
 /**
- * Compiles the server and staged assets into dist/link-up.
- * @throws {Error} If Bun cannot compile the server executable.
+ * Embeds static files directly and includes the generated pages and worker.
+ * @param {Object} pages The processed HTML files.
+ * @param {string} pages.home
+ * @param {string} pages.profiles
+ * @param {Blob} worker The bundled service worker.
  */
-async function bundleServerExecutable() {
+async function bundleServerExecutable(pages, worker) {
+  // Use the file loader for the worker while Bun compiles server-side .js.
+  const files = {
+    "default.html": pages.home,
+    "profiles.html": pages.profiles,
+    "sw.min.mjs": worker,
+  };
   const result = await Bun.build({
-    entrypoints: ["./src/server.js"],
-    compile: { outfile: "./dist/link-up", assets: ["./dist"] },
+    entrypoints: ["./src/server.js", ...Object.keys(files)],
+    files,
+    loader: { ".html": "file", ".mjs": "file" },
+    naming: { entry: "[name]-[hash].[ext]", asset: "[name].[ext]" },
+    compile: {
+      outfile: executable,
+      assets: [...Object.values(assets), "./src/images"],
+    },
   });
 
   if (!result.success) {
     throw new Error(result.logs.join("\n") || "Build failed.");
   }
-
 }
 
-function writeThirdPartyNotices() {
-  const packages = [
-    "open-props", "workbox-core", "workbox-precaching",
-    "workbox-routing", "workbox-strategies",
-  ];
-  const notices = new Map();
-  for (const name of packages) {
-    const directory = `./node_modules/${name}`;
-    const { version, license } = JSON.parse(readFileSync(`${directory}/package.json`, "utf8"));
-    const text = readFileSync(`${directory}/LICENSE`, "utf8").trim();
-    const identifier = license === "BSD-0-Clause" ? "0BSD" : license;
-    if (!notices.has(text)) notices.set(text, []);
-    notices.get(text).push(`${name} ${version} (${identifier})`);
-  }
-
-  const sections = ["Third-Party Software Notices"];
-  for (const [text, names] of notices) {
-    sections.push(names.join("\n"), text);
-  }
-  writeFileSync("THIRD-PARTY-NOTICES.txt", `${sections.join("\n\n")}\n`);
-  cpSync("THIRD-PARTY-NOTICES.txt", "./dist/third-party-notices.txt");
-}
-
-/**
- * Stages the client files in dist and regenerates THIRD-PARTY-NOTICES.txt.
- */
-function copyBuildFiles() {
-  mkdirSync("./dist/js", { recursive: true });
-  mkdirSync("./dist/styles", { recursive: true });
+/** Composes the login page and removes HTML comments from both pages. */
+function clientPages() {
   const home = readFileSync("./src/home/default.html", "utf8");
   const login = readFileSync("./src/components/login/login.html", "utf8");
   const page = new HTMLRewriter().on("link-up-login", {
@@ -110,20 +90,11 @@ function copyBuildFiles() {
       element.setInnerContent(login, { html: true });
     },
   }).transform(home);
-  writeFileSync("./dist/default.html", page);
 
-  cpSync("./src/profiles/profiles.html", "./dist/profiles.html");
-  cpSync("./src/components/login/login.css", "./dist/components/login/login.css");
-  cpSync("./src/appInit.js", "./dist/js/appInit.js");
-  cpSync("./src/profiles/profiles.js", "./dist/js/profiles.js");
-  cpSync("./src/global.css", "./dist/styles/global.css");
-  cpSync("./src/images", "./dist/icons", { recursive: true });
-  cpSync("./src/manifest.json", "./dist/manifest.json");
-  cpSync("./src/sw.js", "./dist/sw.js");
-
-  mkdirSync("./dist/external", { recursive: true });
-  cpSync(Bun.resolveSync("open-props/style", import.meta.dir), "./dist/external/open-props.min.css");
-  writeThirdPartyNotices();
+  return {
+    home: stripHtmlComments(page),
+    profiles: stripHtmlComments(readFileSync("./src/profiles/profiles.html", "utf8")),
+  };
 }
 
 /**
@@ -137,17 +108,6 @@ function stripHtmlComments(html) {
       comment.remove();
     },
   }).transform(html);
-}
-
-/**
- * Strips comments from HTML files in dist, overwriting each file.
- */
-function removeComments() {
-  for (const file of new Bun.Glob("**/*.html").scanSync("./dist")) {
-    const path = `./dist/${file}`;
-    const html = readFileSync(path, "utf8");
-    writeFileSync(path, stripHtmlComments(html));
-  }
 }
 
 function updateBuildVersion() {
@@ -164,30 +124,19 @@ function updateBuildVersion() {
   writeFileSync("./package.json", `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
-/**
- * Removes dist and all its contents, including the server executable.
- */
+/** Removes only the generated executable. */
 function clean() {
-  rmSync("./dist", { recursive: true, force: true });
+  rmSync(executable, { force: true });
 
   console.log("Clean completed successfully.");
 }
 
-/** Clears all of dist before staging client files. */
-async function bundleClientFiles() {
-  clean();
-  copyBuildFiles();
-  removeComments();
-  await bundleClientJs();
-}
-
-/**
- * Rebuilds dist from scratch and records the build date in package.json.
- * @throws {Error} If any part of the build fails.
- */
+/** Builds the executable and records the build date in package.json. */
 async function build() {
-  await bundleClientFiles();
-  await bundleServerExecutable();
+  clean();
+  const pages = clientPages();
+  const worker = await bundleClientJs(pages);
+  await bundleServerExecutable(pages, worker);
   updateBuildVersion();
 
   console.log("Build completed successfully.");
@@ -206,7 +155,7 @@ async function test() {
 async function start() {
   await build();
   await test();
-  await Bun.$`./dist/link-up`;
+  await Bun.$`${executable}`;
 }
 
 async function acceptance() {
@@ -247,4 +196,4 @@ if (import.meta.main) {
   await main();
 }
 
-export { build, bundleClientJs, bundleServerExecutable, clean, copyBuildFiles, injectPrecacheManifest, removeComments, stripHtmlComments };
+export { build, bundleClientJs, bundleServerExecutable, clean, clientPages, stripHtmlComments };

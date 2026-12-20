@@ -5,19 +5,31 @@
 
 import { describe, expect, mock, spyOn, test } from "bun:test";
 
-const pages = new Map([["default.html", "/"], ["profiles.html", "/Profiles"]]);
-const assets = [
-  ...pages.keys(), "js/appInit.js", "js/profiles.js",
-  "components/login/login.css",
-  "manifest.json", "third-party-notices.txt", "sw.min.js",
-  "styles/global.css", "external/open-props.min.css", "icons/mockup.svg",
-  "icons/24x24.png", "icons/48x48.png", "icons/192x192.png", "icons/512x512.png",
-  "icons/icon_24.png", "icons/icon_48.png", "icons/icon_192.png", "icons/icon_512.png",
-];
+const assets = {
+  "/": "default.html",
+  "/Profiles": "profiles.html",
+  "/js/appInit.js": "appInit.js",
+  "/js/profiles.js": "profiles.js",
+  "/components/login/login.css": "login.css",
+  "/manifest.json": "manifest.json",
+  "/third-party-notices.txt": "THIRD-PARTY-NOTICES.txt",
+  "/sw.min.js": "sw.min.mjs",
+  "/styles/global.css": "global.css",
+  "/external/open-props.min.css": "open-props.min.css",
+  "/icons/mockup.svg": "images/mockup.svg",
+  "/icons/24x24.png": "images/24x24.png",
+  "/icons/48x48.png": "images/48x48.png",
+  "/icons/192x192.png": "images/192x192.png",
+  "/icons/512x512.png": "images/512x512.png",
+  "/icons/icon_24.png": "images/icon_24.png",
+  "/icons/icon_48.png": "images/icon_48.png",
+  "/icons/icon_192.png": "images/icon_192.png",
+  "/icons/icon_512.png": "images/icon_512.png",
+};
 
 async function loadRoutes() {
   const originalFiles = Bun.embeddedFiles;
-  const files = assets.map(path => new File([path], `public/${path}`));
+  const files = Object.values(assets).map(name => new File([name], name));
   try {
     Object.assign(Bun, { embeddedFiles: files });
     return await import("../src/routes.js");
@@ -44,8 +56,7 @@ describe.serial("routes", () => {
   });
 
   test("maps GET and HEAD to the corresponding file without exposing POST", async () => {
-    for (const asset of assets) {
-      const path = pages.get(asset) ?? `/${asset}`;
+    for (const [path, asset] of Object.entries(assets)) {
       const route = Reflect.get(routes, path);
       expect(route.POST).toBeUndefined();
       for (const method of ["GET", "HEAD"]) {

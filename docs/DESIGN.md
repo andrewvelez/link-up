@@ -28,7 +28,7 @@ Implemented:
 - Public Default and Profiles pages, with a disabled login component.
 - Synthetic sample profiles, an illustrative map, Map/Grid switching, and grid column selection.
 - Shared initialization that registers the service worker and enables the share button where supported.
-- A Workbox-precached build that produces the Bun executable `dist/link-up`.
+- A Workbox-precached build that produces the Bun executable `bin/link-up`.
 
 Not implemented: authentication, profile editing, persistence, encryption, location processing, search, networking, messaging, notifications, and the offline overlay.
 
@@ -365,7 +365,7 @@ Reconnection must restore publication, discovery, and conversations while preser
 
 ### Service worker
 
-The build injects Workbox's asset manifest into the worker and bundles it as `dist/sw.min.js`. The worker calls `precacheAndRoute(self.__WB_MANIFEST, { directoryIndex: "" })`.
+The build bundles the worker in memory with a Workbox precache manifest and embeds it at `/sw.min.js`. The worker calls `precacheAndRoute(self.__WB_MANIFEST, { directoryIndex: "" })`.
 
 - The build maps `default.html` to `/` in the manifest.
 - Navigation to `/`, `/default`, and `/default.html` uses a network-only route, falling back to the precached `/`.
@@ -547,25 +547,24 @@ clean → build → test → acceptance → deploy (unimplemented)
 
 `bun run build` performs the following steps without running tests.
 
-1. Clean `dist/`.
-2. Stage pages, components, global assets, and third-party browser dependencies.
-3. Remove copied HTML comments.
-4. Inject the Workbox manifest and bundle `sw.min.js`.
-5. Compile the route-embedded host as `dist/link-up`.
-6. Update the build date in `package.json`.
+1. Remove the previous `bin/link-up` executable.
+2. Assemble the pages and strip HTML comments in memory.
+3. Compute content revisions and bundle the service worker with the Workbox manifest.
+4. Compile the server and embed the assets and worker in `bin/link-up`.
+5. Update the build date in `package.json`.
 
-`test` runs `bun test ./test` after the build. The build tests remove `dist/` during cleanup.
+`test` runs `bun test ./test` without building or deleting the executable.
 `acceptance` then runs `cucumber-js`, which prints a summary and writes `logs/cucumber.html`.
 
 ### Hosting and distribution
 
 Bun provides build tooling and the executable host.
 
-The deployment artifact is `dist/link-up`, a full-stack executable for VPS deployment. It embeds the PWA assets and serves them over local HTTP routes. It currently listens on `127.0.0.1` on an OS-assigned port (`port: 0`) and logs the URL at startup. Public proxy and TLS arrangements are unresolved.
+The deployment artifact is `bin/link-up`, a full-stack executable for VPS deployment. It embeds the PWA assets and serves them over local HTTP routes. It currently listens on `127.0.0.1` on an OS-assigned port (`port: 0`) and logs the URL at startup. Public proxy and TLS arrangements are unresolved.
 
-All shipped source lives under `src/`. The build copies browser assets into `dist/` and stages third-party assets from `node_modules/` into `dist/external/`, preserving asset URLs. `dist/` is generated and never edited directly.
+Bun embeds static files directly from their source paths using `compile.assets`. The two processed pages and the bundled service worker use the file loader with in-memory entry points. The worker is served at `/sw.min.js`.
 
-**Versioning.** `build.js` preserves the base version in `package.json` and replaces the build metadata with the current date in `America/New_York`, producing `MAJOR.MINOR.PATCH+YYYYMMDD`. Workbox manages cache identity through generated asset revisions.
+**Versioning.** `build.js` preserves the base version in `package.json` and replaces the build metadata with the current date in `America/New_York`, producing `MAJOR.MINOR.PATCH+YYYYMMDD`. Workbox uses the content revisions supplied by the build.
 
 Coordinate application updates with stored-data and index compatibility, leaving recoverable state after failed or interrupted updates.
 
@@ -585,6 +584,6 @@ If acceptance passes, `deploy` raises an error without publishing anything.
 │   ├── images/
 │   └── profiles/
 ├── test/
-└── dist/                     generated
-    └── external/             staged third-party assets
+└── bin/
+    └── link-up               generated executable
 ```

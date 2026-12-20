@@ -6,15 +6,12 @@
 
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
-import * as workbox from "workbox-build";
 import {
   build,
   bundleClientJs,
   bundleServerExecutable,
   clean,
-  copyBuildFiles,
-  injectPrecacheManifest,
-  removeComments,
+  clientPages,
   stripHtmlComments,
 } from "../build.js";
 
@@ -32,7 +29,11 @@ function buildFailure(message = "") {
 
 describe.serial("build", () => {
   const originalBuild = Bun.build;
+  const pages = { home: "home", profiles: "profiles" };
   const compile = mock(originalBuild);
+  const worker = Object.assign(new Blob(["bundled worker"]), Object.freeze({
+    path: "sw.js", loader: "js", hash: null, kind: "entry-point", sourcemap: null,
+  }));
   const originalRewriter = HTMLRewriter;
   const transform = mock(() => "rewritten page");
   const removeComment = mock(() => {});
@@ -50,14 +51,11 @@ describe.serial("build", () => {
     spyOn(fs, "cpSync").mockReturnValue(undefined);
     spyOn(fs, "rmSync").mockReturnValue(undefined);
     spyOn(fs, "writeFileSync").mockReturnValue(undefined);
-    spyOn(fs, "readFileSync").mockReturnValue(JSON.stringify({ version: "1.0.0", license: "MIT" }));
+    spyOn(fs, "readFileSync").mockReturnValue(JSON.stringify({ version: "1.0.0" }));
     spyOn(Bun.Glob.prototype, "scanSync").mockImplementation(function* () {
-      yield "components/nested/example.html";
+      yield "icon.png";
     });
-    spyOn(workbox, "injectManifest").mockResolvedValue({
-      count: 0, size: 0, warnings: [], filePaths: [],
-    });
-    Bun.build = compile.mockResolvedValue({ success: true, logs: [], outputs: [] });
+    Bun.build = compile.mockResolvedValue({ success: true, logs: [], outputs: [worker] });
   });
 
   afterEach(() => {
@@ -69,56 +67,47 @@ describe.serial("build", () => {
     mock.restore();
   });
 
-  test("stages client files and generates third-party notices", async () => {
+  test("assembles both pages in memory and removes HTML comments", async () => {
     const home = await Bun.file("./src/home/default.html").text();
     const login = await Bun.file("./src/components/login/login.html").text();
-    spyOn(fs, "readFileSync").mockReturnValueOnce(home).mockReturnValueOnce(login);
+    const profiles = await Bun.file("./src/profiles/profiles.html").text();
+    spyOn(fs, "readFileSync").mockReturnValueOnce(home).mockReturnValueOnce(login).mockReturnValueOnce(profiles);
 
-    copyBuildFiles();
+    const processed = clientPages();
 
-    expect(fs.writeFileSync).toHaveBeenCalledWith("./dist/default.html", expect.stringContaining(login));
+    expect(processed.home).toContain(login);
+    expect(processed.home).not.toContain("SPDX-License-Identifier");
+    expect(processed.profiles).toBe(stripHtmlComments(profiles));
+    expect(fs.mkdirSync).not.toHaveBeenCalled();
+    expect(fs.cpSync).not.toHaveBeenCalled();
+    expect(fs.writeFileSync).not.toHaveBeenCalled();
+  });
 
-    for (const directory of ["js", "styles", "external"]) {
-      expect(fs.mkdirSync).toHaveBeenCalledWith(`./dist/${directory}`, { recursive: true });
-    }
-    for (const [source, output] of [
-      ["./src/components/login/login.css", "./dist/components/login/login.css"],
-      ["./src/profiles/profiles.html", "./dist/profiles.html"],
-      ["./src/appInit.js", "./dist/js/appInit.js"],
-      ["./src/profiles/profiles.js", "./dist/js/profiles.js"],
-      ["./src/global.css", "./dist/styles/global.css"],
-      ["./src/manifest.json", "./dist/manifest.json"],
-      ["./src/sw.js", "./dist/sw.js"],
-      [Bun.resolveSync("open-props/style", import.meta.dir), "./dist/external/open-props.min.css"],
-      ["THIRD-PARTY-NOTICES.txt", "./dist/third-party-notices.txt"],
+  test("precaches the processed pages and static files by content revision", async () => {
+    spyOn(fs, "readFileSync").mockReturnValue(Buffer.from([1, 2]));
+    const output = await bundleClientJs({ home: "test", profiles: "profiles" });
+
+    expect(output).toBe(worker);
+    const [options] = compile.mock.calls[0];
+    expect(options.entrypoints).toEqual(["./src/sw.js"]);
+    expect(options.outdir).toBeUndefined();
+    expect(options.target).toBe("browser");
+    expect(options.minify).toBe(true);
+    const manifest = JSON.parse(options.banner?.replace(/^self\.__WB_MANIFEST = |;$/g, "") ?? "");
+    expect(manifest).toContainEqual({ revision: "098f6bcd4621d373cade4e832627b4f6", url: "/" });
+    expect(manifest).toContainEqual({ revision: expect.any(String), url: "profiles.html" });
+    for (const url of [
+      "js/appInit.js", "js/profiles.js", "components/login/login.css", "styles/global.css",
+      "manifest.json", "external/open-props.min.css", "third-party-notices.txt", "icons/icon.png",
     ]) {
-      expect(fs.cpSync).toHaveBeenCalledWith(source, output);
+      expect(manifest).toContainEqual({ revision: "0cb988d042a7f28dd5fe2b55b3f5ac7a", url });
     }
-    expect(fs.cpSync).toHaveBeenCalledWith("./src/images", "./dist/icons", { recursive: true });
-    expect(fs.writeFileSync).toHaveBeenCalledWith(
-      "THIRD-PARTY-NOTICES.txt",
-      expect.stringContaining("open-props 1.0.0 (MIT)"),
-    );
   });
 
-  test("bundles the staged service worker and removes the intermediate file", async () => {
-    await bundleClientJs();
-
-    expect(compile).toHaveBeenCalledTimes(1);
-    expect(compile).toHaveBeenCalledWith({
-      entrypoints: ["./dist/sw.js"],
-      outdir: "./dist",
-      naming: { entry: "sw.min.js" },
-      target: "browser",
-      minify: true,
-    });
-    expect(fs.rmSync).toHaveBeenCalledWith("./dist/sw.js", { force: true });
-  });
-
-  test("reports service-worker compilation errors and keeps the intermediate file", async () => {
+  test("reports service-worker compilation errors", async () => {
     compile.mockResolvedValue(buildFailure("Service-worker syntax error"));
 
-    await expect(bundleClientJs()).rejects.toThrow("Service-worker syntax error");
+    await expect(bundleClientJs(pages)).rejects.toThrow("Service-worker syntax error");
 
     expect(fs.rmSync).not.toHaveBeenCalled();
   });
@@ -126,40 +115,51 @@ describe.serial("build", () => {
   test("reports a service-worker compilation failure when no logs are available", async () => {
     compile.mockResolvedValue(buildFailure());
 
-    await expect(bundleClientJs()).rejects.toThrow("Service-worker build failed.");
+    await expect(bundleClientJs(pages)).rejects.toThrow("Service-worker build failed.");
   });
 
-  test("compiles the server entry point into the application executable", async () => {
-    await bundleServerExecutable();
+  test("embeds static sources directly and supplies only generated files in memory", async () => {
+    await bundleServerExecutable(pages, worker);
 
-    expect(compile).toHaveBeenCalledTimes(1);
-    expect(compile).toHaveBeenCalledWith({
-      entrypoints: ["./src/server.js"],
-      compile: { outfile: "./dist/link-up", assets: ["./dist"] },
+    const [options] = compile.mock.calls[0];
+    expect(options.entrypoints).toEqual(["./src/server.js", "default.html", "profiles.html", "sw.min.mjs"]);
+    expect(options.files).toEqual({ "default.html": pages.home, "profiles.html": pages.profiles, "sw.min.mjs": worker });
+    expect(options.loader).toEqual({ ".html": "file", ".mjs": "file" });
+    expect(options.compile).toEqual({
+      outfile: "./bin/link-up",
+      assets: [
+        "./src/components/login/login.css", "./src/appInit.js", "./src/profiles/profiles.js",
+        "./src/global.css", "./src/manifest.json", Bun.resolveSync("open-props/style", import.meta.dir),
+        "./THIRD-PARTY-NOTICES.txt", "./src/images",
+      ],
     });
   });
 
   test("reports server compilation errors", async () => {
     compile.mockResolvedValue(buildFailure("Server syntax error"));
 
-    await expect(bundleServerExecutable()).rejects.toThrow("Server syntax error");
+    await expect(bundleServerExecutable(pages, worker)).rejects.toThrow("Server syntax error");
   });
 
   test("reports a server compilation failure when no logs are available", async () => {
     compile.mockResolvedValue(buildFailure());
 
-    await expect(bundleServerExecutable()).rejects.toThrow("Build failed.");
+    await expect(bundleServerExecutable(pages, worker)).rejects.toThrow("Build failed.");
   });
 
-  test("build stages the application and compiles the service worker before the server", async () => {
+  test("embeds the bundled worker and only writes the version outside the executable", async () => {
     await build();
 
-    expect(fs.cpSync).toHaveBeenCalled();
+    expect(fs.cpSync).not.toHaveBeenCalled();
+    expect(fs.writeFileSync).toHaveBeenCalledTimes(1);
     expect(fs.writeFileSync).toHaveBeenCalledWith("./package.json", expect.stringContaining("1.0.0+"));
     expect(compile.mock.calls.map(([options]) => options.entrypoints)).toEqual([
-      ["./dist/sw.js"],
-      ["./src/server.js"],
+      ["./src/sw.js"],
+      ["./src/server.js", "default.html", "profiles.html", "sw.min.mjs"],
     ]);
+    const [client, server] = compile.mock.calls;
+    expect(client[0].banner).not.toContain("sw.min.js");
+    expect(server[0].files?.["sw.min.mjs"]).toBe(worker);
   });
 
   test("stops the build if service-worker compilation fails", async () => {
@@ -168,25 +168,24 @@ describe.serial("build", () => {
     await expect(build()).rejects.toThrow("Service-worker syntax error");
 
     expect(compile).toHaveBeenCalledTimes(1);
-    expect(compile.mock.calls[0][0].entrypoints).toEqual(["./dist/sw.js"]);
+    expect(compile.mock.calls[0][0].entrypoints).toEqual(["./src/sw.js"]);
     expect(fs.writeFileSync).not.toHaveBeenCalledWith("./package.json", expect.anything());
   });
 
-  test("clean only requests recursive, idempotent removal of dist", () => {
+  test("clean removes only the executable and tolerates a missing file", () => {
     clean();
 
     expect(fs.rmSync).toHaveBeenCalledTimes(1);
-    expect(fs.rmSync).toHaveBeenCalledWith("./dist", { recursive: true, force: true });
+    expect(fs.rmSync).toHaveBeenCalledWith("./bin/link-up", { force: true });
   });
 
-  test("build removes stale output before copying application files", async () => {
+  test("build removes stale output before compilation", async () => {
     const cleanup = spyOn(fs, "rmSync");
-    const copy = spyOn(fs, "cpSync");
 
     await build();
 
-    expect(cleanup.mock.calls[0][0]).toBe("./dist");
-    expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(copy.mock.invocationCallOrder[0]);
+    expect(cleanup.mock.calls[0][0]).toBe("./bin/link-up");
+    expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(compile.mock.invocationCallOrder[0]);
   });
 
   test("registers a comment removal handler and returns the transformed page", () => {
@@ -194,49 +193,5 @@ describe.serial("build", () => {
     expect(stripHtmlComments("original page")).toBe("rewritten page");
     expect(removeComment).toHaveBeenCalledTimes(1);
     expect(transform).toHaveBeenCalledWith("original page");
-  });
-
-  test("only rewrites the HTML files returned by the scan", () => {
-    Object.assign(globalThis, { HTMLRewriter: MockRewriter });
-    spyOn(fs, "readFileSync").mockReturnValue("original page");
-    removeComments();
-
-    expect(Bun.Glob.prototype.scanSync).toHaveBeenCalledWith("./dist");
-    expect(fs.readFileSync).toHaveBeenCalledWith("./dist/components/nested/example.html", "utf8");
-    expect(transform).toHaveBeenCalledWith("original page");
-    expect(fs.writeFileSync).toHaveBeenCalledTimes(1);
-    expect(fs.writeFileSync).toHaveBeenCalledWith("./dist/components/nested/example.html", "rewritten page");
-  });
-
-  test("configures Workbox to precache the staged files and map the default page to /", async () => {
-    await injectPrecacheManifest();
-
-    expect(workbox.injectManifest).toHaveBeenCalledWith({
-      globDirectory: "./dist",
-      globPatterns: ["**/*.{html,js,json,css,svg,png}", "third-party-notices.txt"],
-      modifyURLPrefix: { "default.html": "/" },
-      swSrc: "./src/sw.js",
-      swDest: "./dist/sw.js",
-    });
-  });
-
-  test("passes custom paths to Workbox and reports its warnings", async () => {
-    const warn = spyOn(console, "warn").mockReturnValue(undefined);
-    const options = { globDirectory: "assets", swSrc: "input.js", swDest: "output.js" };
-    const result = { count: 0, size: 0, warnings: ["empty", "missing"], filePaths: [] };
-    spyOn(workbox, "injectManifest").mockResolvedValue(result);
-
-    expect(await injectPrecacheManifest(options)).toBe(result);
-    expect(workbox.injectManifest).toHaveBeenCalledWith(expect.objectContaining(options));
-    expect(warn).toHaveBeenCalledWith("Warnings encountered while injecting the manifest:", "empty\nmissing");
-  });
-
-  test("stops before compilation if manifest injection fails", async () => {
-    const error = new Error("Unable to find a place to inject the manifest.");
-    spyOn(workbox, "injectManifest").mockRejectedValue(error);
-
-    await expect(bundleClientJs()).rejects.toThrow(error);
-    expect(compile).not.toHaveBeenCalled();
-    expect(fs.rmSync).not.toHaveBeenCalled();
   });
 });

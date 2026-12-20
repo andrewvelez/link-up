@@ -3,7 +3,7 @@
 Link-up is a local-first Progressive Web App (PWA) written in vanilla JavaScript,
 being built to help gay men discover nearby profiles and communicate privately.
 The browser is the PWA runtime. Bun installs dependencies, runs project tasks,
-stages browser assets, and compiles the VPS-deployable application host.
+and embeds browser assets in a single executable for VPS deployment.
 
 ## Prerequisites
 
@@ -20,8 +20,8 @@ bun install --frozen-lockfile
 
 | Command | Description |
 | --- | --- |
-| `bun run clean` | Remove `dist/`. |
-| `bun run build` | Clean `dist/`, build `dist/link-up`, and update the build date in `package.json`. |
+| `bun run clean` | Remove `bin/link-up`. |
+| `bun run build` | Rebuild `bin/link-up` and update the build date in `package.json`. |
 | `bun run test` | Run the unit tests with mocked resources. No build is required. |
 | `bun run acceptance` | Build, run unit tests, check JavaScript types, then run Cucumber and write `logs/cucumber.html`. |
 | `bun run deploy` | Run `acceptance`, then exit with an error because deployment is unimplemented. |
@@ -33,7 +33,7 @@ pending, so `acceptance` exits with a nonzero status.
 
 The current checkout contains public default and Profiles pages,
 a web app manifest, service-worker registration, automated tests, and the
-full-stack executable build pipeline. Build output is generated in `dist/`.
+full-stack executable build pipeline. The only build artifact is `bin/link-up`.
 Authentication is not implemented; all current pages are publicly accessible.
 Profiles displays synthetic sample profiles and an illustrative map, with
 Map/Grid switching and grid column selection.

@@ -24,7 +24,6 @@
     "granthdb": "^0.2.12",
     "h3-js": "^4.5.0",
     "open-props": "^1.7.23",
-    "workbox-build": "^7.4.1",
     "workbox-precaching": "^7.4.1",
     "workbox-routing": "^7.4.1",
     "workbox-strategies": "^7.4.1"

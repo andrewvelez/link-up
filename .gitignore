@@ -8,6 +8,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+/bin/link-up
 dist
 dist-ssr
 *.local
@@ -45,3 +46,4 @@ docs/competitor-analysis
 *.res.js
 lib/
 .rescript/
+.codex

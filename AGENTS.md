@@ -25,3 +25,4 @@
 ## Misc
 
 - Current implementation status of the app is given in README.md. The definitive design guideline is docs/DESIGN.md.  Other documents within docs should be considered a work in progress.
+- Temporary diff changesets should be placed in .codex/diffs.
