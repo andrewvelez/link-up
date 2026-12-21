@@ -7,7 +7,7 @@
 
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
-const executable = "./bin/link-up";
+const executableFile = "./bin/link-up";
 
 const assets = {
   "components/login/login.css": "./src/components/login/login.css",
@@ -71,7 +71,7 @@ async function bundleServerExecutable(pages, worker) {
     loader: { ".html": "file", ".mjs": "file" },
     naming: { entry: "[name]-[hash].[ext]", asset: "[name].[ext]" },
     compile: {
-      outfile: executable,
+      outfile: executableFile,
       assets: [...Object.values(assets), "./src/images"],
     },
   });
@@ -124,16 +124,15 @@ function updateBuildVersion() {
   writeFileSync("./package.json", `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
-/** Removes only the generated executable. */
-function clean() {
-  rmSync(executable, { force: true });
-
+/**
+ * Clears and sets up directories for the build.
+ */
+export function clean() {
+  rmSync(executableFile, { force: true });
   console.log("Clean completed successfully.");
 }
 
-/** Builds the executable and records the build date in package.json. */
-async function build() {
-  clean();
+async function buildBundles() {
   const pages = clientPages();
   const worker = await bundleClientJs(pages);
   await bundleServerExecutable(pages, worker);
@@ -142,7 +141,17 @@ async function build() {
   console.log("Build completed successfully.");
 }
 
-async function test() {
+/**
+ * Bundles client/server js and builds full stack executable
+ *
+ * @calls {@link clean}
+ */
+export async function build() {
+  clean();
+  buildBundles();
+}
+
+async function runTests() {
   const { exitCode } = await Bun.$`bun test ./test`.nothrow();
 
   if (exitCode !== 0) {
@@ -152,26 +161,70 @@ async function test() {
   console.log("Test completed successfully.");
 }
 
-async function start() {
-  await build();
-  await test();
-  await Bun.$`${executable}`;
+/**
+ * Runs tests.
+ *
+ * @calls {@link clean}
+ * @calls {@link buildBundles}
+ */
+export async function test() {
+  clean();
+  await buildBundles();
+  await runTests();
 }
 
-async function acceptance() {
-  await build();
-  await test();
+/**
+ * Using a clean build and bypassing tests, the full-stack executable file is run.
+ *
+ * @calls {@link clean}
+ * @calls {@link buildBundles}
+ */
+export async function start() {
+  clean();
+  await buildBundles();
+
+  console.log("Launching the full stack executable file.");
+  await Bun.$`${executableFile}`;
+  console.log("Dev server terminated.");
+}
+
+async function runAcceptanceTests() {
   const { exitCode } = await Bun.$`bun check -p jsconfig.json && cucumber-js`.nothrow();
 
   if (exitCode !== 0) {
     process.exit(exitCode);
   }
 
-  console.log("Acceptance completed successfully.");
+  console.log("Acceptance tests completed successfully.");
 }
 
-async function deploy() {
-  await acceptance();
+/**
+ * Pre-deployment step where all unit tests and acceptance tests are run.
+ *
+ * @calls {@link clean}
+ * @calls {@link buildBundles}
+ * @calls {@link runTests}
+ */
+export async function acceptance() {
+  clean();
+  await buildBundles();
+  await runTests();
+  await runAcceptanceTests();
+}
+
+/**
+ * Deploys the application to a production server, not implemented yet.
+ *
+ * @calls {@link clean}
+ * @calls {@link buildBundles}
+ * @calls {@link runTests}
+ * @calls {@link runAcceptanceTests}
+ */
+export async function deploy() {
+  clean();
+  await buildBundles();
+  await runTests();
+  await runAcceptanceTests();
   throw new Error("deploy script command not implemented yet");
 
   console.log("Deploy completed successfully.");
@@ -196,4 +249,3 @@ if (import.meta.main) {
   await main();
 }
 
-export { build, bundleClientJs, bundleServerExecutable, clean, clientPages, stripHtmlComments };
