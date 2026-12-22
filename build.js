@@ -21,14 +21,13 @@ const assets = {
 
 /**
  * Bundles the service worker with revisions for each public URL.
- * @param {Object} pages The processed HTML files.
- * @param {string} pages.home
- * @param {string} pages.profiles
+ *
+ * @param {{defaultPage: string, profilesPage: string}} clientPages
  */
-async function bundleClientJs(pages) {
+async function bundleClientJs(clientPages) {
   const manifest = [
-    { revision: Bun.CryptoHasher.hash("md5", pages.home, "hex"), url: "/" },
-    { revision: Bun.CryptoHasher.hash("md5", pages.profiles, "hex"), url: "profiles.html" },
+    { revision: Bun.CryptoHasher.hash("md5", clientPages.defaultPage, "hex"), url: "/" },
+    { revision: Bun.CryptoHasher.hash("md5", clientPages.profilesPage, "hex"), url: "/Profiles" },
   ];
   for (const [url, path] of Object.entries(assets)) {
     manifest.push({ revision: Bun.CryptoHasher.hash("md5", readFileSync(path), "hex"), url });
@@ -53,16 +52,14 @@ async function bundleClientJs(pages) {
 
 /**
  * Embeds static files directly and includes the generated pages and worker.
- * @param {Object} pages The processed HTML files.
- * @param {string} pages.home
- * @param {string} pages.profiles
+ * @param {{defaultPage: string, profilesPage: string}} clientPages
  * @param {Blob} worker The bundled service worker.
  */
-async function bundleServerExecutable(pages, worker) {
+async function bundleServerExecutable(clientPages, worker) {
   // Use the file loader for the worker while Bun compiles server-side .js.
   const files = {
-    "default.html": pages.home,
-    "profiles.html": pages.profiles,
+    "default.html": clientPages.defaultPage,
+    "profiles.html": clientPages.profilesPage,
     "sw.min.mjs": worker,
   };
   const result = await Bun.build({
@@ -82,18 +79,20 @@ async function bundleServerExecutable(pages, worker) {
 }
 
 /** Composes the login page and removes HTML comments from both pages. */
-function clientPages() {
-  const home = readFileSync("./src/home/default.html", "utf8");
-  const login = readFileSync("./src/components/login/login.html", "utf8");
-  const page = new HTMLRewriter().on("link-up-login", {
+function transformClientPages() {
+  let defaultPage = readFileSync("./src/home/default.html", "utf8");
+  const profilesPage = readFileSync("./src/profiles/profiles.html", "utf8");
+  const loginComponent = readFileSync("./src/components/login/login.html", "utf8");
+
+  defaultPage = new HTMLRewriter().on("link-up-login", {
     element(element) {
-      element.setInnerContent(login, { html: true });
+      element.setInnerContent(loginComponent, { html: true });
     },
-  }).transform(home);
+  }).transform(defaultPage);
 
   return {
-    home: stripHtmlComments(page),
-    profiles: stripHtmlComments(readFileSync("./src/profiles/profiles.html", "utf8")),
+    defaultPage: stripHtmlComments(defaultPage),
+    profilesPage: stripHtmlComments(profilesPage),
   };
 }
 
@@ -112,7 +111,7 @@ function stripHtmlComments(html) {
 
 function updateBuildVersion() {
   const packageJson = JSON.parse(readFileSync("./package.json", "utf8"));
-  const [version, metadata] = packageJson.version.split("+");
+  const [version] = packageJson.version.split("+");
   const date = new Date().toLocaleDateString("en-CA", {
     timeZone: "America/New_York",
     year: "numeric",
@@ -133,9 +132,9 @@ export function clean() {
 }
 
 async function buildBundles() {
-  const pages = clientPages();
-  const worker = await bundleClientJs(pages);
-  await bundleServerExecutable(pages, worker);
+  const clientPages = transformClientPages();
+  const worker = await bundleClientJs(clientPages);
+  await bundleServerExecutable(clientPages, worker);
   updateBuildVersion();
 
   console.log("Build completed successfully.");
@@ -148,7 +147,7 @@ async function buildBundles() {
  */
 export async function build() {
   clean();
-  buildBundles();
+  await buildBundles();
 }
 
 async function runTests() {
@@ -178,6 +177,7 @@ export async function test() {
  *
  * @calls {@link clean}
  * @calls {@link buildBundles}
+ *
  */
 export async function start() {
   clean();
@@ -226,8 +226,6 @@ export async function deploy() {
   await runTests();
   await runAcceptanceTests();
   throw new Error("deploy script command not implemented yet");
-
-  console.log("Deploy completed successfully.");
 }
 
 async function main() {

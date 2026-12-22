@@ -22,7 +22,7 @@ bun install --frozen-lockfile
 | --- | --- |
 | `bun run clean` | Remove `bin/link-up`. |
 | `bun run build` | Rebuild `bin/link-up` and update the build date in `package.json`. |
-| `bun run test` | Run the unit tests with mocked resources. No build is required. |
+| `bun run test` | Clean and rebuild `bin/link-up`, update the build date in `package.json`, then run the unit tests with mocked resources. |
 | `bun run acceptance` | Build, run unit tests, check JavaScript types, then run Cucumber and write `logs/cucumber.html`. |
 | `bun run deploy` | Run `acceptance`, then exit with an error because deployment is unimplemented. |
 

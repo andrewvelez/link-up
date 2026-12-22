@@ -38,7 +38,7 @@ describe("service worker", () => {
   test("passes the injected manifest to Workbox precaching", async () => {
     const manifest = [
       { revision: "app-revision", url: "js/appInit.js" },
-      { revision: "profiles-revision", url: "profiles.html" },
+      { revision: "profiles-revision", url: "/Profiles" },
       { revision: "login-revision", url: "/" },
     ];
 
@@ -60,7 +60,7 @@ describe("service worker", () => {
       { path: "/default", mode: "navigate", expected: true },
       { path: "/default.html", mode: "navigate", expected: true },
       { path: "/home.html", mode: "navigate", expected: false },
-      { path: "/profiles.html", mode: "navigate", expected: false },
+      { path: "/Profiles", mode: "navigate", expected: false },
       { path: "/", mode: "cors", expected: false },
     ];
     for (const { path, mode, expected } of cases) {
