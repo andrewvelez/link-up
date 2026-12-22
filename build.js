@@ -20,49 +20,42 @@ const assets = {
 };
 
 /**
- * Bundles the service worker with revisions for each public URL.
- *
  * @param {{defaultPage: string, profilesPage: string}} clientPages
+ * @param {{url: string, content: Uint8Array}[]} resources
+ * @returns {Bun.BuildConfig}
  */
-async function bundleClientJs(clientPages) {
+function serviceWorkerConfig(clientPages, resources) {
   const manifest = [
-    { revision: Bun.CryptoHasher.hash("md5", clientPages.defaultPage, "hex"), url: "/" },
-    { revision: Bun.CryptoHasher.hash("md5", clientPages.profilesPage, "hex"), url: "/Profiles" },
-  ];
-  for (const [url, path] of Object.entries(assets)) {
-    manifest.push({ revision: Bun.CryptoHasher.hash("md5", readFileSync(path), "hex"), url });
-  }
-  for (const icon of new Bun.Glob("**/*.{svg,png}").scanSync("./src/images")) {
-    const content = readFileSync(`./src/images/${icon}`);
-    manifest.push({ revision: Bun.CryptoHasher.hash("md5", content, "hex"), url: `icons/${icon}` });
-  }
+    { url: "/", content: clientPages.defaultPage },
+    { url: "/Profiles", content: clientPages.profilesPage },
+    ...resources,
+  ].map(({ url, content }) => ({
+    revision: Bun.CryptoHasher.hash("md5", content, "hex"),
+    url,
+  }));
 
-  const result = await Bun.build({
+  return {
     entrypoints: ["./src/sw.js"],
     banner: `self.__WB_MANIFEST = ${JSON.stringify(manifest)};`,
     target: "browser",
     minify: true,
-  });
-
-  if (!result.success) {
-    throw new Error(result.logs.join("\n") || "Service-worker build failed.");
-  }
-  return result.outputs[0];
+  };
 }
 
 /**
  * Embeds static files directly and includes the generated pages and worker.
  * @param {{defaultPage: string, profilesPage: string}} clientPages
  * @param {Blob} worker The bundled service worker.
+ * @returns {Bun.BuildConfig}
  */
-async function bundleServerExecutable(clientPages, worker) {
+function serverConfig(clientPages, worker) {
   // Use the file loader for the worker while Bun compiles server-side .js.
   const files = {
     "default.html": clientPages.defaultPage,
     "profiles.html": clientPages.profilesPage,
     "sw.min.mjs": worker,
   };
-  const result = await Bun.build({
+  return {
     entrypoints: ["./src/server.js", ...Object.keys(files)],
     files,
     loader: { ".html": "file", ".mjs": "file" },
@@ -71,27 +64,19 @@ async function bundleServerExecutable(clientPages, worker) {
       outfile: executableFile,
       assets: [...Object.values(assets), "./src/images"],
     },
-  });
-
-  if (!result.success) {
-    throw new Error(result.logs.join("\n") || "Build failed.");
-  }
+  };
 }
 
-/** Composes the login page and removes HTML comments from both pages. */
-function transformClientPages() {
-  let defaultPage = readFileSync("./src/home/default.html", "utf8");
-  const profilesPage = readFileSync("./src/profiles/profiles.html", "utf8");
-  const loginComponent = readFileSync("./src/components/login/login.html", "utf8");
-
-  defaultPage = new HTMLRewriter().on("link-up-login", {
+/** @param {{defaultPage: string, profilesPage: string, loginComponent: string}} sources */
+function transformClientPages({ defaultPage, profilesPage, loginComponent }) {
+  const home = new HTMLRewriter().on("link-up-login", {
     element(element) {
       element.setInnerContent(loginComponent, { html: true });
     },
   }).transform(defaultPage);
 
   return {
-    defaultPage: stripHtmlComments(defaultPage),
+    defaultPage: stripHtmlComments(home),
     profilesPage: stripHtmlComments(profilesPage),
   };
 }
@@ -109,48 +94,81 @@ function stripHtmlComments(html) {
   }).transform(html);
 }
 
-function updateBuildVersion() {
-  const packageJson = JSON.parse(readFileSync("./package.json", "utf8"));
-  const [version] = packageJson.version.split("+");
-  const date = new Date().toLocaleDateString("en-CA", {
+/**
+ * @param {string} version
+ * @param {Date} now
+ */
+function buildVersion(version, now) {
+  const [baseVersion] = version.split("+");
+  const date = now.toLocaleDateString("en-CA", {
     timeZone: "America/New_York",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).replaceAll("-", "");
 
-  packageJson.version = `${version}+${date}`;
-  writeFileSync("./package.json", `${JSON.stringify(packageJson, null, 2)}\n`);
+  return `${baseVersion}+${date}`;
+}
+
+function readClientPages() {
+  return {
+    defaultPage: readFileSync("./src/home/default.html", "utf8"),
+    profilesPage: readFileSync("./src/profiles/profiles.html", "utf8"),
+    loginComponent: readFileSync("./src/components/login/login.html", "utf8"),
+  };
+}
+
+function readStaticResources() {
+  const resources = Object.entries(assets).map(([url, path]) => ({
+    url,
+    content: readFileSync(path),
+  }));
+  for (const icon of new Bun.Glob("**/*.{svg,png}").scanSync("./src/images")) {
+    const content = readFileSync(`./src/images/${icon}`);
+    resources.push({ url: `icons/${icon}`, content });
+  }
+  return resources;
 }
 
 /**
- * Clears and sets up directories for the build.
+ * @param {Bun.BuildConfig} config
+ * @param {string} failureMessage
  */
+async function bundle(config, failureMessage) {
+  const result = await Bun.build(config);
+  if (!result.success) {
+    throw new Error(result.logs.join("\n") || failureMessage);
+  }
+  return result.outputs[0];
+}
+
+function updateBuildVersion() {
+  const packageJson = JSON.parse(readFileSync("./package.json", "utf8"));
+  const version = buildVersion(packageJson.version, new Date());
+  writeFileSync("./package.json", `${JSON.stringify({ ...packageJson, version }, null, 2)}\n`);
+}
+
+/** Removes the compiled executable if present. */
 export function clean() {
   rmSync(executableFile, { force: true });
   console.log("Clean completed successfully.");
 }
 
-async function buildBundles() {
-  const clientPages = transformClientPages();
-  const worker = await bundleClientJs(clientPages);
-  await bundleServerExecutable(clientPages, worker);
+/** Builds the executable from scratch and updates the package version. */
+export async function build() {
+  clean();
+  const clientPages = transformClientPages(readClientPages());
+  const workerConfig = serviceWorkerConfig(clientPages, readStaticResources());
+  const worker = await bundle(workerConfig, "Service-worker build failed.");
+  await bundle(serverConfig(clientPages, worker), "Build failed.");
   updateBuildVersion();
 
   console.log("Build completed successfully.");
 }
 
-/**
- * Bundles client/server js and builds full stack executable
- *
- * @calls {@link clean}
- */
-export async function build() {
-  clean();
-  await buildBundles();
-}
-
-async function runTests() {
+/** Runs the unit tests after a clean build. */
+export async function test() {
+  await build();
   const { exitCode } = await Bun.$`bun test ./test`.nothrow();
 
   if (exitCode !== 0) {
@@ -160,35 +178,17 @@ async function runTests() {
   console.log("Test completed successfully.");
 }
 
-/**
- * Runs tests.
- *
- * @calls {@link clean}
- * @calls {@link buildBundles}
- */
-export async function test() {
-  clean();
-  await buildBundles();
-  await runTests();
-}
-
-/**
- * Using a clean build and bypassing tests, the full-stack executable file is run.
- *
- * @calls {@link clean}
- * @calls {@link buildBundles}
- *
- */
+/** Launches a clean build without running tests. */
 export async function start() {
-  clean();
-  await buildBundles();
-
+  await build();
   console.log("Launching the full stack executable file.");
   await Bun.$`${executableFile}`;
   console.log("Dev server terminated.");
 }
 
-async function runAcceptanceTests() {
+/** Runs the unit tests, type checks and acceptance tests in order. */
+export async function acceptance() {
+  await test();
   const { exitCode } = await Bun.$`bun check -p jsconfig.json && cucumber-js`.nothrow();
 
   if (exitCode !== 0) {
@@ -198,33 +198,9 @@ async function runAcceptanceTests() {
   console.log("Acceptance tests completed successfully.");
 }
 
-/**
- * Pre-deployment step where all unit tests and acceptance tests are run.
- *
- * @calls {@link clean}
- * @calls {@link buildBundles}
- * @calls {@link runTests}
- */
-export async function acceptance() {
-  clean();
-  await buildBundles();
-  await runTests();
-  await runAcceptanceTests();
-}
-
-/**
- * Deploys the application to a production server, not implemented yet.
- *
- * @calls {@link clean}
- * @calls {@link buildBundles}
- * @calls {@link runTests}
- * @calls {@link runAcceptanceTests}
- */
+/** Runs acceptance checks before reporting that deployment is unimplemented. */
 export async function deploy() {
-  clean();
-  await buildBundles();
-  await runTests();
-  await runAcceptanceTests();
+  await acceptance();
   throw new Error("deploy script command not implemented yet");
 }
 
