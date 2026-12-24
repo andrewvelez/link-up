@@ -3,9 +3,8 @@
 ## Required
 
 - When the prompt is ambiguous, ask clarifying questions before responding.
-- When asked to change code, create first the minimal changeset necessary to satisfy the prompt, even if the minimal changeset means negative lines changed.
-- Before changing any project file—including documentation, configuration, and AGENTS.md—show the minimal proposed diff and wait for explicit approval. Only apply approved changes.
-- Suggest code that prioritizes correctness, readability and maintainability over conciseness and speed.
+- Before changing any file in the project folder, including documentation, configuration, and AGENTS.md, show the correct saved diff for your changes and wait for explicit approval. Only apply approved changes.
+- The correct set of changes (diff) prioritizes correctness, readability and maintainability over conciseness and speed; always seeking to minimize the number of code lines in each file.
 - Code shouldn't be changed to make a test work, but code may be refactored in hindsight if necessary.
 - This project is JavaScript with no TypeScript; JSDoc annotations are allowed only with JavaScript types.
 - You will acknowledge you read and understand these agent requirements by adding a singleton at the beginning of every response.  The singleton is '℟'.  Failure to add this will indicate that you did not read these requirements for every prompt/response.

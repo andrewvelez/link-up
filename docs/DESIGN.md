@@ -538,7 +538,7 @@ Raft, Paxos, and Byzantine fault-tolerant consensus. Browser peers are too inter
 
 ### Build
 
-All five [project commands](../README.md#project-commands) use `build.js`.
+The [project commands](../README.md#project-commands) use `config/build.js`.
 Each command runs the preceding stages in order and stops on failure.
 
 ```text
@@ -553,8 +553,9 @@ clean → build → test → acceptance → deploy (unimplemented)
 4. Compile the server and embed the assets and worker in `bin/link-up`.
 5. Update the build date in `package.json`.
 
-`test` runs `bun test ./test` without building or deleting the executable.
-`acceptance` then runs `cucumber-js`, which prints a summary and writes `logs/cucumber.html`.
+`test` rebuilds the executable and runs `bun test ./test`.
+`acceptance` then checks JavaScript types and runs Cucumber with
+`config/cucumber.json`, which configures the summary and `logs/cucumber.html` report.
 
 ### Hosting and distribution
 
@@ -564,7 +565,7 @@ The deployment artifact is `bin/link-up`, a full-stack executable for VPS deploy
 
 Bun embeds static files directly from their source paths using `compile.assets`. The two processed pages and the bundled service worker use the file loader with in-memory entry points. The worker is served at `/sw.min.js`.
 
-**Versioning.** `build.js` preserves the base version in `package.json` and replaces the build metadata with the current date in `America/New_York`, producing `MAJOR.MINOR.PATCH+YYYYMMDD`. Workbox uses the content revisions supplied by the build.
+**Versioning.** `config/build.js` preserves the base version in `package.json` and replaces the build metadata with the current date in `America/New_York`, producing `MAJOR.MINOR.PATCH+YYYYMMDD`. Workbox uses the content revisions supplied by the build.
 
 Coordinate application updates with stored-data and index compatibility, leaving recoverable state after failed or interrupted updates.
 
@@ -576,6 +577,8 @@ If acceptance passes, `deploy` raises an error without publishing anything.
 
 ```text
 .
+├── config/                   build and test tooling
+│   └── jsconfig/             JavaScript type-checking configurations
 ├── docs/
 │   └── archived/
 ├── src/

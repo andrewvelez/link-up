@@ -1,0 +1,13 @@
+{
+  "extends": "../../jsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "types": ["bun"]
+  },
+  "include": [
+    "../build.js",
+    "../../src/server.js",
+    "../../src/routes.js",
+    "../../test/**/*.js"
+  ]
+}

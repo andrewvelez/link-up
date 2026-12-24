@@ -6,7 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
-import { build, clean, test as runTestCommand } from "../build.js";
+import { build, clean, test as runTestCommand } from "../config/build.js";
 
 function buildFailure(message = "") {
   if (!message) return { success: false, outputs: [], logs: [] };

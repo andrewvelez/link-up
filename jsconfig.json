@@ -10,9 +10,9 @@
   },
   "files": [],
   "references": [
-    { "path": "./jsconfig.browser.json" },
-    { "path": "./jsconfig.bun.json" },
-    { "path": "./jsconfig.node.json" },
-    { "path": "./jsconfig.worker.json" }
+    { "path": "./config/jsconfig/browser.json" },
+    { "path": "./config/jsconfig/bun.json" },
+    { "path": "./config/jsconfig/node.json" },
+    { "path": "./config/jsconfig/worker.json" }
   ]
 }

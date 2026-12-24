@@ -1,10 +1,10 @@
 {
-  "extends": "./jsconfig.json",
+  "extends": "../../jsconfig.json",
   "compilerOptions": {
     "lib": ["ESNext"],
     "types": ["node"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext"
   },
-  "include": ["features/**/*.js"]
+  "include": ["../../features/**/*.js"]
 }

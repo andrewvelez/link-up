@@ -1,0 +1,7 @@
+{
+  "extends": "../../jsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "WebWorker"]
+  },
+  "include": ["../../src/sw.js"]
+}

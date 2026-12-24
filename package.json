@@ -6,12 +6,12 @@
   "author": "Andrew Velez <andrewvelez@outlook.com>",
   "type": "module",
   "scripts": {
-    "clean": "bun build.js clean",
-    "build": "bun build.js build",
-    "test": "bun build.js test",
-    "start": "bun build.js start",
-    "acceptance": "bun build.js acceptance",
-    "deploy": "bun build.js deploy"
+    "clean": "bun config/build.js clean",
+    "build": "bun config/build.js build",
+    "test": "bun config/build.js test",
+    "start": "bun config/build.js start",
+    "acceptance": "bun config/build.js acceptance",
+    "deploy": "bun config/build.js deploy"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^13.3.0",

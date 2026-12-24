@@ -6,6 +6,7 @@
  */
 
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 const executableFile = "./bin/link-up";
 
@@ -48,13 +49,14 @@ function serviceWorkerConfig(clientPages, resources) {
  * @param {Blob} worker The bundled service worker.
  * @returns {Bun.BuildConfig}
  */
-function serverConfig(clientPages, worker) {
+function appServerConfig(clientPages, worker) {
   // Use the file loader for the worker while Bun compiles server-side .js.
   const files = {
     "default.html": clientPages.defaultPage,
     "profiles.html": clientPages.profilesPage,
     "sw.min.mjs": worker,
   };
+
   return {
     entrypoints: ["./src/server.js", ...Object.keys(files)],
     files,
@@ -100,7 +102,7 @@ function stripHtmlComments(html) {
  */
 function buildVersion(version, now) {
   const [baseVersion] = version.split("+");
-  const date = now.toLocaleDateString("en-CA", {
+  const date = now.toLocaleDateString("en-US", {
     timeZone: "America/New_York",
     year: "numeric",
     month: "2-digit",
@@ -158,9 +160,13 @@ export function clean() {
 export async function build() {
   clean();
   const clientPages = transformClientPages(readClientPages());
-  const workerConfig = serviceWorkerConfig(clientPages, readStaticResources());
-  const worker = await bundle(workerConfig, "Service-worker build failed.");
-  await bundle(serverConfig(clientPages, worker), "Build failed.");
+
+  const sw_config = serviceWorkerConfig(clientPages, readStaticResources());
+  const worker = await bundle(sw_config, "Service-worker build failed.");
+
+  const as_config = appServerConfig(clientPages, worker);
+  await bundle(as_config, "Build failed.");
+
   updateBuildVersion();
 
   console.log("Build completed successfully.");
@@ -172,7 +178,7 @@ export async function test() {
   const { exitCode } = await Bun.$`bun test ./test`.nothrow();
 
   if (exitCode !== 0) {
-    process.exit(exitCode);
+    throw new Error("Exit code non-zero in build.js.test(): " + exitCode);
   }
 
   console.log("Test completed successfully.");
@@ -189,10 +195,10 @@ export async function start() {
 /** Runs the unit tests, type checks and acceptance tests in order. */
 export async function acceptance() {
   await test();
-  const { exitCode } = await Bun.$`bun check -p jsconfig.json && cucumber-js`.nothrow();
+  const { exitCode } = await Bun.$`bun check -p jsconfig.json && cucumber-js --config config/cucumber.json`.nothrow();
 
   if (exitCode !== 0) {
-    process.exit(exitCode);
+    throw new Error("Exit code non-zero in build.js.acceptance(): " + exitCode);
   }
 
   console.log("Acceptance tests completed successfully.");
@@ -205,7 +211,7 @@ export async function deploy() {
 }
 
 async function main() {
-  process.chdir(import.meta.dir);
+  process.chdir(dirname(import.meta.dir));
 
   const buildCommands = [clean, build, test, start, acceptance, deploy];
   const argvCommand = process.argv[2];
@@ -214,7 +220,7 @@ async function main() {
   if (cmdFunc) {
     await cmdFunc();
   } else {
-    throw new Error(`Usage: bun build.js <${buildCommands.map(cmd => cmd.name).join("|")}>`);
+    throw new Error(`Usage: bun config/build.js <${buildCommands.map(cmd => cmd.name).join("|")}>`);
   }
 }
 
