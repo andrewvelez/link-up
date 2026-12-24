@@ -7,6 +7,7 @@
 
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import dotenvx from "@dotenvx/dotenvx";
 
 const executableFile = "./bin/link-up";
 
@@ -210,6 +211,23 @@ export async function deploy() {
   throw new Error("deploy script command not implemented yet");
 }
 
+/** @param {string} profile */
+function loadBuildConfig(profile) {
+  const path = `./config/.env.${profile}`;
+  const keyName = `DOTENV_PRIVATE_KEY_${profile.toUpperCase()}`;
+  const privateKey = process.env[keyName];
+  const processEnv = privateKey ? { [keyName]: privateKey } : {};
+  const { parsed } = dotenvx.config({ path, processEnv, strict: true, quiet: true });
+  delete process.env[keyName];
+
+  const NODE_ENV = parsed?.NODE_ENV;
+  if (!NODE_ENV) {
+    throw new Error(`Missing NODE_ENV in ${path}`);
+  }
+
+  return { NODE_ENV, ENV: NODE_ENV, APP_ENV: NODE_ENV };
+}
+
 async function main() {
   process.chdir(dirname(import.meta.dir));
 
@@ -217,11 +235,13 @@ async function main() {
   const argvCommand = process.argv[2];
   const cmdFunc = buildCommands.find(cmdFunc => cmdFunc.name === argvCommand);
 
-  if (cmdFunc) {
-    await cmdFunc();
-  } else {
+  if (!cmdFunc) {
     throw new Error(`Usage: bun config/build.js <${buildCommands.map(cmd => cmd.name).join("|")}>`);
   }
+
+  const profile = cmdFunc === deploy ? "prod" : "dev";
+  Object.assign(process.env, loadBuildConfig(profile));
+  await cmdFunc();
 }
 
 // Keep the CLI from running when tests import the build functions.

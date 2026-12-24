@@ -19,6 +19,7 @@
   },
   "private": true,
   "dependencies": {
+    "@dotenvx/dotenvx": "^2.38.2",
     "@orama/orama": "^3.1.18",
     "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
     "granthdb": "^0.2.12",
