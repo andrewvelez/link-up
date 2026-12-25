@@ -578,6 +578,7 @@ If acceptance passes, `deploy` raises an error without publishing anything.
 ```text
 .
 ├── config/                   build and test tooling
+│   ├── env/                  encrypted environment files and local keys
 │   └── jsconfig/             JavaScript type-checking configurations
 ├── docs/
 │   └── archived/

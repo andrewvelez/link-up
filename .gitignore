@@ -17,9 +17,9 @@ dist-ssr
 .env
 .env.*
 !.env.example
-!/config/.env.dev
-!/config/.env.ci
-!/config/.env.prod
+!/config/env/.env.dev
+!/config/env/.env.ci
+!/config/env/.env.prod
 
 # Editor directories and files
 .vscode/*

@@ -19,14 +19,14 @@ bun install --frozen-lockfile
 ## Build environments
 
 Commit only encrypted dotenvx files. Keep private keys in the ignored
-`config/.env.keys` file locally. On a build host, supply just the matching
+`config/env/.env.keys` file locally. On a build host, supply just the matching
 key through the host's secret settings.
 
 | Encrypted file | Private key | Used by |
 | --- | --- | --- |
-| `config/.env.dev` | `DOTENV_PRIVATE_KEY_DEV` | Local commands, including `test` and `acceptance` |
-| `config/.env.ci` | `DOTENV_PRIVATE_KEY_CI` | Reserved for future CI |
-| `config/.env.prod` | `DOTENV_PRIVATE_KEY_PROD` | `deploy` and its checks |
+| `config/env/.env.dev` | `DOTENV_PRIVATE_KEY_DEV` | Local commands, including `test` and `acceptance` |
+| `config/env/.env.ci` | `DOTENV_PRIVATE_KEY_CI` | Reserved for future CI |
+| `config/env/.env.prod` | `DOTENV_PRIVATE_KEY_PROD` | `deploy` and its checks |
 
 Each file stores one encrypted setting, `NODE_ENV`. The build uses its value
 for `NODE_ENV`, `ENV`, and `APP_ENV`, overriding inherited values for the

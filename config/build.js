@@ -213,7 +213,7 @@ export async function deploy() {
 
 /** @param {string} profile */
 function loadBuildConfig(profile) {
-  const path = `./config/.env.${profile}`;
+  const path = `./config/env/.env.${profile}`;
   const keyName = `DOTENV_PRIVATE_KEY_${profile.toUpperCase()}`;
   const privateKey = process.env[keyName];
   const processEnv = privateKey ? { [keyName]: privateKey } : {};
