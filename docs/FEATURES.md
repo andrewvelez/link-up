@@ -149,7 +149,7 @@ Feature: Control how precisely I am located
 
   Scenario: Location cannot be resolved
     When neither my geocell nor my city can be determined reliably
-    Then my location is shown as "unavailable"
+    Then my location is set to the determined city via the IP address.
 ```
 
 ```gherkin
