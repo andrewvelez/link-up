@@ -7,7 +7,13 @@ import { describe, expect, mock, spyOn, test } from "bun:test";
 
 const assets = {
   "/": "default.html",
+  "/default": "default.html",
+  "/default.html": "default.html",
+  "/index": "default.html",
+  "/index.html": "default.html",
   "/Profiles": "profiles.html",
+  "/profiles": "profiles.html",
+  "/profiles.html": "profiles.html",
   "/js/appInit.js": "appInit.js",
   "/js/profiles.js": "profiles.js",
   "/components/login/login.css": "login.css",
@@ -29,7 +35,8 @@ const assets = {
 
 async function loadRoutes() {
   const originalFiles = Bun.embeddedFiles;
-  const files = Object.values(assets).map(name => new File([name], name));
+  const names = new Set(Object.values(assets));
+  const files = Array.from(names, name => new File([name], name));
   try {
     Object.assign(Bun, { embeddedFiles: files });
     return await import("../src/routes.js");
@@ -64,21 +71,6 @@ describe.serial("routes", () => {
         expect(response.status).toBe(200);
         expect(await response.text()).toBe(asset);
       }
-    }
-  });
-
-  test("redirects page aliases to their canonical paths", () => {
-    for (const [path, location] of [
-      ["/default", "/"],
-      ["/default.html", "/"],
-      ["/index", "/"],
-      ["/index.html", "/"],
-      ["/profiles", "/Profiles"],
-      ["/profiles.html", "/Profiles"],
-    ]) {
-      const response = Reflect.get(routes, path).GET();
-      expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(location);
     }
   });
 
