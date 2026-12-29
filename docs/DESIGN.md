@@ -6,13 +6,13 @@ Link-up is a local-first, mobile-first Progressive Web App (PWA) that helps peop
 
 **Principles**
 
-- **Local authority.** Business logic runs on the device. The user controls the definitive copy of user-owned data, including profiles and images, encrypted on the device. Replication for sharing or search never displaces that copy.
+- **Local authority.** Business logic runs on the device. The user controls the definitive copy of user-owned data, including profiles and images, encrypted on the device. Replication for sharing or search never displaces that copy. Conversations are the exception: both participants own them jointly (section 9).
 - **Privacy by default.** Private data stays private unless its owner permits sharing.
 - **Free communication.** Messaging costs users nothing always, in the spirit of the [Zen of Reticulum](https://reticulum.network/zenofreticulum.html).
-- **$0 initial operating cost.** Ongoing costs must be small enough for limited ad revenue to cover. Ad delivery is outside the current design scope. Servers for distribution, connections, relays, and permitted backup are acceptable if they preserve local authority.
+- **Operating cost as close to $0 as possible.** Ongoing costs must be small enough for limited ad revenue to cover. Ad delivery is outside the current design scope. Servers for distribution, connections, relays, and permitted backup are acceptable if they preserve local authority.
 - **Network required.** All features need network access, including local search. Cached assets let the interface load during an outage, but the app does not work offline. See Connectivity (section 7).
 
-**Goal.** Match the functionality of Sniffies/Grindr and remain free. The design covers geographic discovery, searchable profiles, and basic private messaging.
+**Goal.** Match the functionality of Sniffies/Grindr and remain free. The design covers geographic discovery, searchable profiles with photos, and basic private messaging. The initial audience is adults (18+) in the United States; this is a working assumption.
 
 ## 2. Scope and Status
 
@@ -54,7 +54,7 @@ The manifest's single start URL, `/`, serves Default. The login component is a p
 
 ## 3. Profiles and Data
 
-Users create and edit profiles stored on their device, choose what to share, and view profiles shared with them. The profile text fields are a display name and bio; further fields are undecided. The photo proposal allows one encrypted photo, kept separate from any version approved for discovery. Text search and publication do not require photos.
+Users create and edit profiles stored on their device, choose what to share, and view profiles shared with them. Photos and most other profile elements are core to the product. The profile text fields are a display name and bio; further fields are still to be listed. The photo proposal allows one encrypted photo, kept separate from any version approved for discovery; the number of photos and the content rules for them are open. Text search and publication do not require photos.
 
 ### Local storage
 
@@ -101,15 +101,18 @@ A persisted profile text record holds a stable ID, display name, bio, ownership,
 
 Location must stay useful for discovery while revealing only the precision the user permits.
 
-- **Default mode:** city-level disclosure.
-- **Optional mode:** explicit precise disclosure, possibly within a few meters (a few yards).
-- **Rule:** no shared representation reveals more than the chosen mode allows.
+- **City level:** the starting position for unregistered users, set approximately from the IP address. IP-derived position is never presented as more precise than a city. Registered users may also choose this level, and it applies when device location is unavailable.
+- **Geocell level (default for registered users):** finer than a city and coarser than precise. Registration gently guides users to enable GPS or a similar device source, mobile first. The geocell levels and the default among them are open.
+- **Precise (opt-in):** explicit precise disclosure, possibly within a few meters (a few yards).
+- **Rule:** no shared representation reveals more than the chosen level allows.
+
+The aim is location that feels accurate without being too accurate. The source and cost of IP-to-city lookup are open.
 
 ### Cost constraint
 
-Geographic infrastructure must cost $0 to use. Commercial free tiers fail this test, because location usage grows with app activity. Essential paths use device coordinates, local computation, and downloaded reference data. Public government APIs are optional fallbacks only.
+Geographic infrastructure should cost as close to $0 as possible. Location usage grows with app activity, so essential paths use device coordinates, local computation, and downloaded reference data. Public government APIs are optional fallbacks only.
 
-Commercial providers with free quotas are excluded because exceeding a quota creates a billing dependency. The public OpenStreetMap Nominatim service is excluded as a production dependency because of its rate limit, autocomplete and caching restrictions, and revocable access. The standard OSM tile service is best-effort and unsuitable for bulk or offline use. Check any provider's current terms before integrating.
+Avoid depending on commercial free quotas, because exceeding one creates a billing dependency. The public OpenStreetMap Nominatim service is excluded as a production dependency because of its rate limit, autocomplete and caching restrictions, and revocable access. The standard OSM tile service is best-effort and unsuitable for bulk or offline use. Check any provider's current terms before integrating.
 
 Local reference data removes mandatory geographic API calls. It does not lift the network-required policy.
 
@@ -123,7 +126,7 @@ coordinate → base geocell → effective geocell → neighborhood → city → 
 
 The base geocell is the spatial index. The effective geocell adapts to user density: a few blocks in a dense city, miles in a rural area. Discovery broadens from the current geocell to adjacent geocells, then neighborhood, city, and metro.
 
-Labels such as "in your area," "nearby," "same neighborhood," and "across town" replace exact distances such as "437 feet away." City-level mode must not reveal a smaller area through membership, labels, or result ordering.
+Labels such as "in your area," "nearby," "same neighborhood," and "across town" replace exact distances such as "437 feet away." No level may reveal a smaller area than it permits through membership, labels, or result ordering.
 
 ### Responsibilities
 
@@ -131,7 +134,7 @@ The client does as much location work as possible: it reads device coordinates, 
 
 Servers may assist with rendezvous, validation, abuse controls, rate limits, and fallback delivery. They do not need exact coordinates.
 
-In city-level mode, private coordinates and fine H3 membership must not leak through shared records, routing identifiers, indexes, or map rendering. Broader H3 parents alone do not guarantee city-level privacy, because grid cells and administrative boundaries differ.
+In city and geocell levels, private coordinates and H3 membership finer than the chosen level must not leak through shared records, routing identifiers, indexes, or map rendering. Broader H3 parents alone do not guarantee city-level privacy, because grid cells and administrative boundaries differ.
 
 ### Components
 
@@ -239,7 +242,7 @@ A **document** holds the fields supplied to the engine. An **inverted index** ma
 
 ### Storage boundaries
 
-granthdb holds encrypted owner records. Orama's index is derived and rebuildable from stored summaries. Persisted owner-derived summaries and search artifacts are encrypted; authorized queries may use decrypted data in memory. Profile data is stored in Orama with a backup in R2.
+granthdb holds encrypted owner records. Orama's index is derived and rebuildable from stored summaries. Persisted owner-derived summaries and search artifacts are encrypted; authorized queries may use decrypted data in memory. A permitted backup of published profile data may be kept in R2; it is never authoritative.
 
 For regional discovery, Orama may retain permitted shared summaries and snapshots without a duplicate database, unless a specific storage need arises. Keeping documents in memory does not survive a reload, and persisting an engine does not provide distribution or backup.
 
@@ -424,30 +427,39 @@ A persistent server peer may retain permitted replicated data. Backup is not a m
 
 ## 9. Messaging
 
-Users exchange private one-to-one text and keep encrypted history locally. [Converse](https://conversejs.org/docs/) over XMPP is the proposed browser library. It is neither installed nor integrated. Open questions include:
+Users exchange private one-to-one text and keep history locally, encrypted on the device. [Converse](https://conversejs.org/docs/) over XMPP is a candidate browser library. It is neither installed nor integrated. The message transport is undecided. Open questions include:
 
 - Its relationship to the peer layer.
 - XMPP server and connection configuration.
 - Account-bound messaging identity.
-- End-to-end encryption. Transport encryption alone does not make content private.
+- Whether to provide end-to-end encryption. It is desirable, not a requirement. Transport encryption is required, but without end-to-end encryption the operator of any server holding messages can read them.
 - Persistence in granthdb.
 
-Chat history blobs can be stored in Cloudflare R2 to preserve messages when both participants clear their browser history.
+R2 is a candidate for storing chat history, to preserve messages when both participants clear their browser history. Whether to do this is open. If the history is encrypted with keys held only in the browser, clearing storage also loses the keys, so recovery needs a way to restore keys through the account. Stored history follows the deletion rules below.
+
+### Ownership and deletion
+
+A conversation is shared data, owned jointly by both participants. Either may delete any message in it, or the whole conversation, and the deletion applies to both.
+
+- Deletion covers both devices and any server copy, to the extent the law allows. A device that is offline applies it on reconnect.
+- A delayed or repeated delivery must not restore deleted content.
+- Deletion cannot erase screenshots or copies made outside the app.
+- Easy deletion can be abused to destroy evidence of harassment. Proposed safeguard, not yet decided: retain deleted messages for a limited period, hidden from both participants, available only for an abuse report.
 
 The messaging design uses eventual consistency.
 
 - **Delivery:** the sender's device retains undelivered messages, encrypted, and retries after reconnect or reload without duplicate entries. The conversation view shows local history, send and retry controls, and delivery status.
 - **Intermediary storage:** decide whether intermediary storage is needed and set retention.
 - **History:** verify history identity and ordering under delayed, repeated, or reordered delivery.
-- **Notifications:** permission handling and platform notifications while the browser or PWA can receive them, honoring blocking and private-content preferences. Handle denied permission and unsupported platforms clearly. Closed-app push is unresolved.
+- **Notifications:** kept minimal. Permission handling and platform notifications while the browser or PWA can receive them, honoring blocking. Handle denied permission and unsupported platforms clearly. Closed-app push is unresolved.
 
 Library capabilities do not determine the application's messaging scope. Richer messaging is outside the current design scope.
 
 ## 10. Accounts, Blocking, and Abuse Controls
 
-**Access.** The shell and synthetic profile browsing are public. Account creation, sign-in and sign-out, local unlock, and binding identity to encryption keys and peer and messaging identities remain design questions. The disabled email/password mockup sets no authentication or recovery design. Public demo access grants no access to private features.
+**Access.** The shell and synthetic profile browsing are public. The direction is toward anonymous accounts: users need not show a real identity to others. Identity management is to be provided by a third party where possible, with [Passport.js](https://www.passportjs.org/) tentatively chosen. Passport is server-side authentication middleware for Node.js, not an identity provider: the provider is chosen through a Passport strategy, and its fit with the Bun server needs validation. Which providers, how much they learn about users, sign-out, local unlock, and binding identity to encryption keys and peer and messaging identities remain open. The disabled email/password mockup sets no authentication or recovery design. Public demo access grants no access to private features.
 
-Anonymous publication, private owner-detail access, and messaging are excluded. Whether unauthenticated users may read real opted-in summaries is open.
+Publication, private owner-detail access, and messaging require an account. Whether signed-out users may read real opted-in summaries is open.
 
 **Blocking.** A local, account-scoped block list applies across discovery, profile access, and messaging. Clients filter results, so regional snapshots need not vary per viewer. That is a display mechanism; it does not stop a blocked recipient from holding a summary distributed earlier. Owner-detail and message authorization are separate checks, and blocking cannot erase retained copies.
 
@@ -484,7 +496,7 @@ The builder accepts only the latest signed move record, so an identity is active
 
 Identity cost (open)
 
-Signatures prove authorship, not that a person is real. If accounts are free, one person can hold many identities across regions. Candidates within the $0 constraint:
+Signatures prove authorship, not that a person is real. If accounts are free, one person can hold many identities across regions. Low-cost candidates:
 
 Invite codes
 Proof-of-work at registration
@@ -508,7 +520,7 @@ Raft, Paxos, and Byzantine fault-tolerant consensus. Browser peers are too inter
 
 | Feature | Status |
 | --- | --- |
-| Anonymous publication, private owner-detail access, anonymous messaging | Excluded |
+| Signed-out publication, private owner-detail access, and messaging | Excluded |
 | Read receipts, typing indicators | Excluded |
 | Remote-region browsing, travel mode | Outside current scope |
 | Advanced delivery, background notifications, attachments, structured sharing | Outside current scope |

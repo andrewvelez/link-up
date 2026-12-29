@@ -1,28 +1,47 @@
-# Link-Up Cucumber Features
+# Link-Up Cucumber Features (draft)
 
-These features describe the user-facing requirements in [DESIGN.md](DESIGN.md),
-including requirements not yet implemented. They omit proposed mechanisms,
-undecided workflows, and out-of-scope capabilities. Each Gherkin block is a
-separate feature; this Markdown catalogue is not itself an executable test suite.
+User-facing requirements for [DESIGN.md](DESIGN.md), in delivery order.
+This catalogue is not itself an executable test suite.
+
+Tags beginning `@open-` mark a proposal that depends on an undecided question.
+One developer is building this, with no fixed date.
 
 Unless stated otherwise, the user is authenticated, has unlocked their local
-data, and has network access. No authentication method, recovery procedure,
-matching algorithm, or numeric timing threshold is specified here.
+data, and has network access.
 
-## 1. Access and browsing
+## Delivery plan
 
-Source: DESIGN.md §§1–2, 10.
+| Milestone | Outcome | Exit test | Release |
+|---|---|---|---|
+| M0 | Risks proven | Spikes below pass on real iOS and Android phones | Internal |
+| M1 | My account and profile | Create, lock, reload, unlock, edit | Internal |
+| M2 | Find each other | Two nearby testers see each other | Internal |
+| M3 | Talk safely | Two testers chat and one can block the other | Closed alpha |
+| M4 | Launch gate | Report, delete account, notify, survive outage and update | **Public MVP** |
+| M5+ | Depth and parity | Per feature | After MVP |
+
+MVP is M0 through M4. Nothing from M5 or later starts until M4 ships.
+
+### M0 spikes and decisions (engineering tasks, not features)
+
+- Encrypted storage survives reload on target phones.
+- A Passport.js sign-in works with the Bun server.
+- Choose a message transport and prove delivery between two phones.
+- Resolve GPS to a geocell, and IP to a city, at near-zero cost.
+- Records carry an owner and version, and support deletion that
+  late deliveries cannot reverse.
+
+## Already implemented (keep passing)
 
 ```gherkin
-Feature: Access Link-Up and explore the public demo
+@implemented
+Feature: Explore the public demo
   Scenario: Explore without signing in
     Given I have not signed in
     When I open "/"
-    Then I see the Default page with its disabled placeholder login
-    When I choose Explore
-    Then I can browse synthetic profiles on the Profiles page
-    When I choose Sign in
-    Then I return to the Default page
+    And I choose Explore
+    Then I can browse synthetic profiles
+    And the demo does not imply that real people are present
 
   Scenario: Choose how to view the demo
     Given I am browsing synthetic profiles
@@ -30,312 +49,336 @@ Feature: Access Link-Up and explore the public demo
     Then the grid uses that column count
     When I choose Map
     Then I see the illustrative map
-    And the demo does not imply real people are present at those locations
+```
 
-  Scenario Outline: Use a modern browser
-    Given I use a modern browser on a <device>
-    When I open Link-Up
-    Then I can use the app at that screen size without installing a separate runtime
+## M1: My account and profile
 
-    Examples:
-      | device  |
-      | mobile  |
-      | desktop |
+```gherkin
+@mvp @m1 @open-identity
+Feature: Create and unlock my account
+  Scenario: Create an anonymous adult account
+    Given I am in the United States
+    And I confirm that I am 18 or older
+    When I sign up through a supported identity provider
+    Then I can create my profile without showing my real identity to others
 
-  Scenario: Launch an installed app
-    Given my platform supports PWA installation
-    When I install and launch Link-Up
-    Then I reach the Default page at "/"
+  Scenario: Refuse an underage signup
+    When I state that I am under 18
+    Then no account is created
 
-  Scenario Outline: Keep private features out of public demo access
+  Scenario: Unlock my saved data
+    Given I have an account on this device
+    When I reopen the app and unlock it
+    Then I can see my saved data
+
+  Scenario: Keep private features behind sign-in
     Given I have not signed in
-    When I attempt <operation>
+    When I try to publish a profile or send a message
     Then access is denied
-
-    Examples:
-      | operation                      |
-      | publishing a profile           |
-      | reading private profile details |
-      | sending a private message      |
 ```
 
-## 2. My profile and private data
-
-Source: DESIGN.md §§1, 3, 5, 8–9.
-
 ```gherkin
-Feature: Keep control of my saved profile and conversations
-  Scenario Outline: Save and edit my profile on this device
-    Given <storage> is available in my browser
-    When I create a profile with a display name and bio
-    Then the profile is private and excluded from shared search
-    When I edit the text, save, and reload the app
-    Then I can open the same profile with the edited text
-    And an older shared copy does not replace my saved edits
+@mvp @m1
+Feature: Keep my profile on my device
+  Scenario: Save and edit a private profile
+    When I create a profile with a display name, bio and photo
+    Then it is private and excluded from discovery
+    When I edit it, save, and reload
+    Then I see my edited text
 
-    Examples:
-      | storage                                  |
-      | the primary persistent storage           |
-      | a supported fallback for primary storage |
+  Scenario: Protect saved data
+    When someone without my keys reads the stored data
+    Then they cannot read my private profile or messages
 
-  Scenario: Protect saved private data
-    Given my profile and conversation history are saved on my device
-    When someone without the required encryption keys tries to read that saved data
-    Then they cannot read my private profile text or messages
-    And does not present disposable cached data as a recovered owner record
-
+  Scenario: Explain unavailable storage or keys
+    Given my storage or keys are unavailable
+    When I open the app
+    Then I am told what is wrong and what recovery is possible
+    And cached data is not presented as my saved data
 ```
 
-## 3. Profile Visibility
-
-
-Source: DESIGN.md §§3, 10.
+## M2: Find each other
 
 ```gherkin
-Feature: Choose what others can discover and view
-  Scenario: Publish only the profile view I permit
-    Given I have a private profile without a photo
-    When I explicitly opt into profile online and choose what to share
-    Then only the permitted profile view is published to intended recipients
-    And unshared information is absent from the data those recipients receive
-    And profile online alone does not grant access to my full profile
+@mvp @m2
+Feature: Choose whether others can discover me
+  Scenario: Publish only what I permit
+    When I opt into publication and choose what to share
+    Then intended recipients receive only that summary
+    And it does not grant access to my full profile
 
-  Scenario: Distinguish a local save from profile online
-    Given I have opted into profile online
-    When I save an edit but it has not reached its recipients
-    Then the app distinguishes my saved edit from profile online awaiting delivery
+  Scenario: Show publication that is still pending
+    Given my profile is published
+    When I save an edit that has not been delivered
+    Then the app shows it as saved and awaiting delivery
 
-  Scenario: Withdraw a published profile
-    Given others can discover my published profile view
-    When I stop profile online and the withdrawal reaches them
-    Then my profile view is excluded from their discovery and search results
-    When an older profile online update arrives later
-    Then it does not make my profile discoverable again
-
-  Scenario Outline: View details only with the owner's permission
-    Given Alice's profile is reachable
-    And Alice <permission> me access to her full profile
-    When I open her full profile
-    Then her details are <outcome>
-
-    Examples:
-      | permission         | outcome  |
-      | explicitly permits | shown    |
-      | has not permitted  | withheld |
-
-  Scenario: Distinguish an unreachable profile from being offline
-    Given network access is available but Alice's device cannot be reached
-    When I open her full profile
-    Then its details are shown as "unavailable"
-    And the rest of the app remains usable
+  Scenario: Withdraw my profile
+    Given my profile is published
+    When I stop publication and the withdrawal is delivered
+    Then others no longer see me in discovery
+    And an older update cannot make me visible again
 ```
 
-## 4. Location privacy
-
-Source: DESIGN.md §4.
-
 ```gherkin
-Feature: Control how precisely others can locate me
-  Scenario: Share only my coarse geocell by default
-    Given I have not chosen precise location disclosure
+@mvp @m2
+Feature: Control how precisely I am located
+  Scenario: Start at city level before registering
+    Given I have not registered
+    When the app estimates my location from my IP address
+    Then it places me no more precisely than my city
+
+  Scenario: Be guided to use device location
+    When I register
+    Then I am gently invited to enable device location
+
+  @open-geocell
+  Scenario: Default to a geocell after registering
+    Given I have enabled device location and chosen no other level
     When others discover my profile
-    Then they cannot infer an area smaller than my permitted coarse geocell disclosure
-    And that limit applies to maps, labels, discovery membership, and result ordering
-    And shared data and supporting services do not expose my private exact coordinates
+    Then they learn my location only to the default geocell level
+    And my exact coordinates are not shared
 
-  Scenario: Change the precision I permit
-    Given I use coarse geocell disclosure
-    When I explicitly choose precise geocell disclosure
-    Then subsequent sharing reveals no more precision than I permit
-    When I choose coarse geocell disclosure again
-    Then subsequent sharing returns to coarse geocell privacy
+  Scenario: Choose city level
+    When I choose city-level disclosure
+    Then nothing shared afterwards reveals a smaller area
 
-  Scenario: Avoid revealing a finer position when locality is uncertain
-    Given my permitted locality cannot be resolved reliably
-    When the app would display or share my locality
-    Then the app may substitute a coarse city-level position
+  Scenario: Device location is denied
+    When I deny device location
+    Then I am placed at city level
+    And I can still use my profile and browse nearby
+
+  Scenario: Location cannot be resolved
+    When neither my geocell nor my city can be determined reliably
+    Then my location is shown as "unavailable"
 ```
 
-## 5. Profile Search
-
-Source: DESIGN.md §§3–6.
-
 ```gherkin
-Feature: Find relevant profiles with understandable results
+@mvp @m2
+Feature: See people nearby
+  Scenario: Browse and open a nearby profile
+    Given Alice has published a profile near me
+    When I open nearby profiles
+    Then I see Alice's photo and summary
+    And I can open it
 
-  Scenario: Broaden discovery in a sparse area
-    Given my immediate area has too few visible active profiles
-    When I explore nearby profiles
-    Then discovery broadens through adjacent areas, neighborhood, city, and metro
-    And each person's location privacy is preserved
+  Scenario: Nobody is nearby
+    Given no visible profiles are in my area
+    When I open nearby profiles
+    Then I see an empty state
 
-  Scenario: Follow my movement
-    Given I am browsing nearby profiles
-    When I move to a different discovery area and my location updates
-    Then nearby results update by an interval
+  Scenario: Discovery fails
+    When nearby profiles cannot be loaded
+    Then I see a failure state, not an empty one
 
-  Scenario Outline: Search demo text without photos or a map
-    Given synthetic profiles have saved display names and bios
-    And they have no photos and map data is unavailable
-    When I search for matching text in a profile's <field>
-    Then the matching demo profile appears
-    And results identify demo data without implying real presence or location
-    And my unrelated private owner records are excluded
-
-    Examples:
-      | field        |
-      | display name |
-      | bio          |
-
-  Scenario Outline: Explain the state of a search
-    When my search is <condition>
-    Then I see <state>
-
-    Examples:
-      | condition                                        | state                         |
-      | still loading                                    | a loading state               |
-      | complete with full coverage and no matches        | an empty-results state        |
-      | unable to complete because of an error            | a failure state               |
-      | missing data for part of the requested area       | an indication of missing coverage |
-
-  Scenario Outline: Keep usable results while updates are unavailable
-    Given usable results are already available
-    When a background search-data update is <condition>
-    Then I can continue searching the usable results while online
-    And I can see their coverage and freshness
-    And expired or withdrawn profiles remain excluded
-
-    Examples:
-      | condition |
-      | loading   |
-      | failed    |
-      | unusable  |
+  Scenario: Remove stale profiles
+    Given Alice's published profile has expired
+    When I open nearby profiles
+    Then Alice is not shown
 ```
 
-## 6. Connectivity
-
-Source: DESIGN.md §§1, 7–9.
-
 ```gherkin
-Feature: Understand that network access is required
-  Scenario Outline: Block interaction during sustained network loss
-    Given the app's interface has previously been cached
-    When sustained network loss is detected <time>
-    Then the current page stays visible beneath a shading overlay
-    And the overlay states "The app is offline."
-    And all app interaction is blocked, including local search and conversations
-
-    Examples:
-      | time                     |
-      | at startup               |
-      | while I am using the app |
-
-  Scenario: Tolerate a brief interruption
-    Given I am using the app online
-    When a connection interruption ends before it is considered sustained
-    Then the blocking offline overlay is not shown
-
-  Scenario: Resume after reconnection
-    Given sustained network loss has blocked interaction
-    When connectivity returns
-    Then the overlay disappears and I can use the same page
-    And profile online, nearby discovery, and conversations reconnect automatically
-    And my saved profile and conversations are preserved
+@mvp @m2 @open-photos
+Feature: Share my profile photo
+  Scenario: Share a photo only by choice
+    Given I added a photo to my private profile
+    When I publish without approving the photo
+    Then recipients do not receive it
+    When I approve a version of the photo for discovery
+    Then recipients receive only that version
 ```
 
-## 7. Private messaging
-
-Source: DESIGN.md §§1, 9–10.
+## M3: Talk safely (closed alpha)
 
 ```gherkin
-Feature: Exchange free private one-to-one text messages
-  Scenario: Send and reopen a private conversation
-    Given Alice and I are permitted to communicate
-    When I send Alice a text message
-    Then it belongs to our private one-to-one conversation
-    And people or services carrying the message cannot read its private content
-    And neither of us is charged for messaging
-    When I reload and reopen the conversation
-    Then I can see my saved history and delivery status
-    And send and retry controls are available
+@mvp @m3 @open-transport
+Feature: Exchange free private text messages
+  Scenario: Send a message
+    Given Alice and I have not blocked each other
+    When I open her summary and send a text message
+    Then Alice receives it at no charge
+    And it is protected in transit
 
-  Scenario Outline: Retry a message that could not be delivered
-    Given a message I sent could not be delivered and is saved on my device
+  Scenario: Reopen a conversation
+    Given I have exchanged messages with Alice
+    When I reload and unlock
+    Then I see the history and delivery status
+
+  Scenario: Recipient is away
+    Given Alice cannot be reached
+    When I send her a message
+    Then it is shown as not yet delivered
+    And it is delivered once delivery becomes possible
+
+  Scenario Outline: Retry without duplicates
+    Given my message has not been delivered
     When <action>
-    Then the same message is retried when delivery is possible
-    And its delivery status does not claim success before delivery
-    And retrying does not create a duplicate conversation entry
+    Then it is retried
+    And each of us sees it once
 
     Examples:
-      | action                                       |
-      | I use the retry control while online         |
-      | connectivity returns                         |
-      | I reload, unlock my saved data, and reconnect |
+      | action                 |
+      | I choose retry         |
+      | connectivity returns   |
+      | I reload and reconnect |
 
-  Scenario: Receive messages without duplicates despite delivery delays
-    Given Alice has sent me several text messages
-    When they arrive late, repeatedly, or out of order
-    Then each message is retained once in our conversation history
-
-  Scenario: Remove a shared conversation
-    Given that all conversations are paired
-    When either of the pair of users requests **their** message to be deleted
-    Then message deletion happens for both parties.
-```
-
-## 8. Notifications and safety
-
-Source: DESIGN.md §§9–10.
-
-```gherkin
-Feature: Manage message notifications
-  Scenario Outline: Show whether notifications are available
-    Given notifications are <availability>
-    When I check whether I can receive message notifications
-    Then the app shows <state>
-
-    Examples:
-      | availability                    | state                               |
-      | supported and permitted          | that notifications are available    |
-      | denied by platform permission    | that permission is denied           |
-      | unsupported on this platform     | that notifications are unsupported  |
-
-  Scenario: Control private content in notifications
-    Given notifications are permitted and the browser or PWA can receive them
-    And I have chosen what private content to show in notifications
-    When I receive a message from someone I have not blocked
-    Then the notification shows only the private content I allow
+  Scenario: Messages arrive late or out of order
+    When Alice's messages arrive repeatedly or out of order
+    Then each is kept once in a consistent order
 ```
 
 ```gherkin
-Feature: Block unwanted contact and report abuse
-  Scenario: Block a person across the app
+@mvp @m3
+Feature: Delete from a shared conversation
+  Scenario Outline: Either participant deletes
+    Given Alice and I share a conversation
+    When either of us deletes <item>
+    Then it is removed for both of us
+    And a late or repeated delivery does not restore it
+
+    Examples:
+      | item              |
+      | a message         |
+      | the conversation  |
+
+  Scenario: The other person is offline
+    Given Alice is offline
+    When I delete a message
+    Then it is removed from her device when she reconnects
+```
+
+```gherkin
+@mvp @m3
+Feature: Block a person
+  Scenario: Block Bob
     When I block Bob
-    Then Bob no longer appears in my discovery or search results
-    And Bob cannot access my private profile details or send me messages
-    And I receive no notifications for Bob's messages
-    When I reload the app and reopen my account
-    Then Bob is still blocked
-
-  Scenario: Choose what evidence to share in an abuse report
-    When I submit an abuse report
-    Then the report includes only evidence I agreed to share
+    Then he is removed from my discovery results
+    And he cannot send me messages or open my full profile
+    And he remains blocked after I reload
 ```
 
-## 9. Application updates
-
-Source: DESIGN.md §12.
+## M4: Launch gate (public MVP)
 
 ```gherkin
-Feature: Preserve my data through application updates
-  Scenario Outline: Keep saved data recoverable during an update
-    Given my profile and conversations are saved on this device
-    When an application update <outcome>
-    Then my saved profile and conversations remain recoverable
+@mvp @m4 @open-moderation
+Feature: Report abuse
+  Scenario: Report with consented evidence
+    When I report Bob
+    Then only the evidence I approve is sent
+    And I am told that the report was received
+
+  Scenario: Report a message that was deleted
+    Given Bob deleted an abusive message within the retention period
+    When I report him
+    Then I can include that message as evidence
+
+  Scenario: Remove an abusive profile
+    Given a moderator has removed Bob
+    When my app next receives updates
+    Then Bob is no longer shown and cannot message me
+```
+
+```gherkin
+@mvp @m4 @open-account-deletion
+Feature: Delete my account
+  Scenario: Delete
+    When I confirm account deletion
+    Then my profile and conversations are deleted from devices and servers
+    And offline devices apply the deletion when they reconnect
+    And I am told about anything the law requires to be kept
+```
+
+```gherkin
+@mvp @m4
+Feature: Minimal message notifications
+  Scenario: Be told about a new message
+    Given notifications are permitted and can be received
+    When an unblocked person messages me
+    Then I am told that I have a new message
+
+  Scenario: Notifications cannot be used
+    When notifications are denied or unsupported
+    Then the app tells me which
+```
+
+```gherkin
+@mvp @m4
+Feature: Handle network loss
+  Scenario: Sustained loss
+    When sustained network loss is detected
+    Then "The app is offline." covers the current page
+    And interaction is blocked
+
+  Scenario: Brief interruption
+    When the connection returns before the loss counts as sustained
+    Then no overlay is shown
+
+  Scenario: Reconnection
+    Given the offline overlay is shown
+    When connectivity returns
+    Then the overlay disappears
+    And publication, discovery and conversations resume
+```
+
+```gherkin
+@mvp @m4
+Feature: Keep my data through updates
+  Scenario Outline: Update the app
+    Given I have a saved profile and conversations
+    When an update <result>
+    Then my data remains recoverable
 
     Examples:
-      | outcome        |
+      | result         |
       | completes      |
       | fails          |
       | is interrupted |
+```
+
+## After MVP
+
+```gherkin
+@later @m5
+Feature: Search and broaden discovery
+  Scenario: Search profile text
+    When I search for text in a display name or bio
+    Then matching visible profiles are shown
+    And coverage and freshness are indicated
+
+  Scenario: Sparse area
+    Given my area has too few active profiles
+    When I browse nearby
+    Then discovery broadens without reducing anyone's location privacy
+
+  Scenario: I move
+    When I move to another discovery area
+    Then nearby results reflect the new area
+```
+
+```gherkin
+@later @m6
+Feature: Share more when I choose
+  Scenario: Precise location
+    When I explicitly choose precise disclosure
+    Then later sharing is no more precise than I permit
+    When I return to the default level
+    Then later sharing is no more precise than that level
+
+  Scenario: Full profile by permission
+    Given Alice has not permitted me to see her full profile
+    When I open it
+    Then her details are withheld
+
+  Scenario: Owner cannot be reached
+    Given Alice has permitted me
+    And her device cannot be reached
+    When I open her full profile
+    Then it is shown as "unavailable"
+```
+
+```gherkin
+@later @open-e2ee
+Feature: End-to-end encrypted messages
+  Scenario: Services cannot read messages
+    When a service carries or stores my message
+    Then it cannot read the content
 ```
