@@ -1,41 +1,31 @@
-# Link-Up Cucumber Features (draft)
++++
+title = "Link-Up Cucumber Features"
+author = "Andrew Velez"
+description = "Catalogue of user-facing requirements expressed as Gherkin scenarios."
+status = "draft"
+type = "requirements"
+derived_from = "DESIGN.md"
+executable = false
++++
 
-User-facing requirements for [DESIGN.md](DESIGN.md), in delivery order.
-This catalogue is not itself an executable test suite.
+# Link-Up Cucumber Features
 
-Tags beginning `@open-` mark a proposal that depends on an undecided question.
-One developer is building this, with no fixed date.
+## Notes
 
-Unless stated otherwise, the user is authenticated, has unlocked their local
-data, and has network access.
+This catalogue describes the user-facing requirements in [DESIGN.md](DESIGN.md). One developer is building Link-Up with no fixed release date. Unless a scenario says otherwise, the user is signed in, has unlocked their local data, and has network access.
 
-## Delivery plan
+The product owner should verify the following on physical iOS and Android phones.
+  - Confirm that encrypted data survives a reload.
+  - Test Passport.js sign-in with the Bun server.
+  - Choose a message transport and verify delivery between two phones.
+  - Resolve GPS coordinates to a geocell and IP addresses to a city at near-zero cost.
+  - Confirm that each record has an owner and a version and that late deliveries
+    cannot restore deleted records.
 
-| Milestone | Outcome | Exit test | Release |
-|---|---|---|---|
-| M0 | Risks proven | Spikes below pass on real iOS and Android phones | Internal |
-| M1 | My account and profile | Create, lock, reload, unlock, edit | Internal |
-| M2 | Find each other | Two nearby testers see each other | Internal |
-| M3 | Talk safely | Two testers chat and one can block the other | Closed alpha |
-| M4 | Launch gate | Report, delete account, notify, survive outage and update | **Public MVP** |
-| M5+ | Depth and parity | Per feature | After MVP |
-
-MVP is M0 through M4. Nothing from M5 or later starts until M4 ships.
-
-### M0 spikes and decisions (engineering tasks, not features)
-
-- Encrypted storage survives reload on target phones.
-- A Passport.js sign-in works with the Bun server.
-- Choose a message transport and prove delivery between two phones.
-- Resolve GPS to a geocell, and IP to a city, at near-zero cost.
-- Records carry an owner and version, and support deletion that
-  late deliveries cannot reverse.
-
-## Already implemented (keep passing)
+## Features
 
 ```gherkin
-@implemented
-Feature: Explore the public demo
+Feature: 1 — Explore the public demo
   Scenario: Explore without signing in
     Given I have not signed in
     When I open "/"
@@ -51,11 +41,8 @@ Feature: Explore the public demo
     Then I see the illustrative map
 ```
 
-## M1: My account and profile
-
 ```gherkin
-@mvp @m1 @open-identity
-Feature: Create and unlock my account
+Feature: 2 — Create and unlock my account
   Scenario: Create an anonymous adult account
     Given I am in the United States
     And I confirm that I am 18 or older
@@ -78,8 +65,7 @@ Feature: Create and unlock my account
 ```
 
 ```gherkin
-@mvp @m1
-Feature: Keep my profile on my device
+Feature: 3 — Keep my profile on my device
   Scenario: Save and edit a private profile
     When I create a profile with a display name, bio and photo
     Then it is private and excluded from discovery
@@ -97,11 +83,8 @@ Feature: Keep my profile on my device
     And cached data is not presented as my saved data
 ```
 
-## M2: Find each other
-
 ```gherkin
-@mvp @m2
-Feature: Choose whether others can discover me
+Feature: 4 — Choose whether others can discover me
   Scenario: Publish only what I permit
     When I opt into publication and choose what to share
     Then intended recipients receive only that summary
@@ -120,8 +103,7 @@ Feature: Choose whether others can discover me
 ```
 
 ```gherkin
-@mvp @m2
-Feature: Control how precisely I am located
+Feature: 5 — Control how precisely I am located
   Scenario: Start at city level before registering
     Given I have not registered
     When the app estimates my location from my IP address
@@ -131,7 +113,6 @@ Feature: Control how precisely I am located
     When I register
     Then I am gently invited to enable device location
 
-  @open-geocell
   Scenario: Default to a geocell after registering
     Given I have enabled device location and chosen no other level
     When others discover my profile
@@ -153,8 +134,7 @@ Feature: Control how precisely I am located
 ```
 
 ```gherkin
-@mvp @m2
-Feature: See people nearby
+Feature: 6 — See people nearby
   Scenario: Browse and open a nearby profile
     Given Alice has published a profile near me
     When I open nearby profiles
@@ -177,8 +157,7 @@ Feature: See people nearby
 ```
 
 ```gherkin
-@mvp @m2 @open-photos
-Feature: Share my profile photo
+Feature: 7 — Share my profile photo
   Scenario: Share a photo only by choice
     Given I added a photo to my private profile
     When I publish without approving the photo
@@ -187,11 +166,8 @@ Feature: Share my profile photo
     Then recipients receive only that version
 ```
 
-## M3: Talk safely (closed alpha)
-
 ```gherkin
-@mvp @m3 @open-transport
-Feature: Exchange free private text messages
+Feature: 8 — Exchange free private text messages
   Scenario: Send a message
     Given Alice and I have not blocked each other
     When I open her summary and send a text message
@@ -227,8 +203,7 @@ Feature: Exchange free private text messages
 ```
 
 ```gherkin
-@mvp @m3
-Feature: Delete from a shared conversation
+Feature: 9 — Delete from a shared conversation
   Scenario Outline: Either participant deletes
     Given Alice and I share a conversation
     When either of us deletes <item>
@@ -247,8 +222,7 @@ Feature: Delete from a shared conversation
 ```
 
 ```gherkin
-@mvp @m3
-Feature: Block a person
+Feature: 10 — Block a person
   Scenario: Block Bob
     When I block Bob
     Then he is removed from my discovery results
@@ -256,11 +230,8 @@ Feature: Block a person
     And he remains blocked after I reload
 ```
 
-## M4: Launch gate (public MVP)
-
 ```gherkin
-@mvp @m4 @open-moderation
-Feature: Report abuse
+Feature: 11 — Report abuse
   Scenario: Report with consented evidence
     When I report Bob
     Then only the evidence I approve is sent
@@ -278,8 +249,7 @@ Feature: Report abuse
 ```
 
 ```gherkin
-@mvp @m4 @open-account-deletion
-Feature: Delete my account
+Feature: 12 — Delete my account
   Scenario: Delete
     When I confirm account deletion
     Then my profile and conversations are deleted from devices and servers
@@ -288,8 +258,7 @@ Feature: Delete my account
 ```
 
 ```gherkin
-@mvp @m4
-Feature: Minimal message notifications
+Feature: 13 — Minimal message notifications
   Scenario: Be told about a new message
     Given notifications are permitted and can be received
     When an unblocked person messages me
@@ -301,8 +270,7 @@ Feature: Minimal message notifications
 ```
 
 ```gherkin
-@mvp @m4
-Feature: Handle network loss
+Feature: 14 — Handle network loss
   Scenario: Sustained loss
     When sustained network loss is detected
     Then "The app is offline." covers the current page
@@ -320,8 +288,7 @@ Feature: Handle network loss
 ```
 
 ```gherkin
-@mvp @m4
-Feature: Keep my data through updates
+Feature: 15 — Keep my data through updates
   Scenario Outline: Update the app
     Given I have a saved profile and conversations
     When an update <result>
@@ -334,11 +301,8 @@ Feature: Keep my data through updates
       | is interrupted |
 ```
 
-## After MVP
-
 ```gherkin
-@later @m5
-Feature: Search and broaden discovery
+Feature: 16 — Search and broaden discovery
   Scenario: Search profile text
     When I search for text in a display name or bio
     Then matching visible profiles are shown
@@ -355,8 +319,7 @@ Feature: Search and broaden discovery
 ```
 
 ```gherkin
-@later @m6
-Feature: Share more when I choose
+Feature: 17 — Share more when I choose
   Scenario: Precise location
     When I explicitly choose precise disclosure
     Then later sharing is no more precise than I permit
@@ -376,8 +339,7 @@ Feature: Share more when I choose
 ```
 
 ```gherkin
-@later @open-e2ee
-Feature: End-to-end encrypted messages
+Feature: 18 — End-to-end encrypted messages
   Scenario: Services cannot read messages
     When a service carries or stores my message
     Then it cannot read the content
